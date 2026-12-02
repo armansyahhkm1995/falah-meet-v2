@@ -1,0 +1,14 @@
+# Config LiveKit Server untuk 10.70.0.29.
+# Key/secret diisi lewat env LIVEKIT_KEYS di .env.10.70.0.29.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  # Tahap 1 (LAN/VPN saja): false
+  # Tahap 2 (akses dari luar kantor via rtc.falahtech.com): true
+  use_external_ip: false
+logging:
+  level: info
+# Aktifkan blok redis di bawah HANYA jika profile egress dipakai:
+# redis:
+#   address: 127.0.0.1:16379
