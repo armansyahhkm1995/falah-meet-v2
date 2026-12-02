@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { CalendarDays, Check, Copy, Link2, Plus } from "lucide-react";
-import { AnimatedIcon } from "fiticon";
-import { videoLight } from "@fiticon-kit/assets-essential";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { Video as videoLight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

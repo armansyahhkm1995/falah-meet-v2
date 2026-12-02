@@ -164,7 +164,7 @@ export function RoomView() {
       style={{ height: "100dvh" }}
       serverUrl={joinRoom.data.serverUrl}
       token={joinRoom.data.token}
-      connect
+      connect={false}
       video={joinedChoices.videoEnabled ? { deviceId: joinedChoices.videoDeviceId } : false}
       audio={joinedChoices.audioEnabled ? { deviceId: joinedChoices.audioDeviceId } : false}
       options={{
@@ -173,7 +173,7 @@ export function RoomView() {
       }}
       onDisconnected={handleDisconnected}
     >
-      <MeetingRoom roomCode={code} shouldStartScreenShare={shouldStartScreenShare} />
+      <MeetingRoom roomCode={code} shouldStartScreenShare={shouldStartScreenShare} onLeave={handleDisconnected} />
     </LiveKitRoom>
   );
 }

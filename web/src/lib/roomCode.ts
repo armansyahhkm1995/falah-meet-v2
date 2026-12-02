@@ -5,3 +5,11 @@ export function parseRoomCode(input: string): string | null {
   const lastSegment = input.trim().toLowerCase().split(/[/?#]/).filter(Boolean).pop() ?? "";
   return ROOM_CODE_PATTERN.test(lastSegment) ? lastSegment : null;
 }
+
+// Prototipe: kode dibuat di browser. Di produksi kode dibuat oleh backend.
+export function makeRoomCode(): string {
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  const part = (length: number) =>
+    Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
+  return `${part(3)}-${part(4)}-${part(3)}`;
+}

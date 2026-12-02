@@ -22,10 +22,12 @@ import { MEETING_LAYOUT, MEETING_LAYOUT_ORDER, MEETING_PANEL, type MeetingLayout
 type MeetingRoomProps = {
   roomCode: string;
   shouldStartScreenShare?: boolean;
+  /** Dipanggil saat pengguna menekan Tinggalkan (di prototipe tidak ada koneksi yang terputus). */
+  onLeave?: () => void;
 };
 
 /// Isi ruang rapat setelah tersambung ke LiveKit: panggung + panel alat (kanan) + bar kontrol (bawah).
-export function MeetingRoom({ roomCode, shouldStartScreenShare = false }: MeetingRoomProps) {
+export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave }: MeetingRoomProps) {
   const room = useRoomContext();
   const connectionState = useConnectionState();
   const participants = useParticipants();
@@ -127,7 +129,10 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false }: Meetin
         onToggleHand={toggleHand}
         onToggleCaptions={captions.toggleCaptions}
         onSendReaction={sendReaction}
-        onLeave={() => room.disconnect()}
+        onLeave={() => {
+          void room.disconnect();
+          onLeave?.();
+        }}
       />
       <RoomAudioRenderer />
     </div>

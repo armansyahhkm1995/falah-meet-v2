@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePersistentUserChoices } from "@livekit/components-react";
-import { AnimatedIcon } from "fiticon";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
-  settingLight,
-  videoLight,
-  voiceLight,
-  volumeUpLight,
-  type FiticonAssetIcon,
-} from "@fiticon-kit/assets-essential";
+  Settings as settingLight,
+  Video as videoLight,
+  Mic as voiceLight,
+  Volume2 as volumeUpLight,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 type SettingsTab = "audio" | "video";
 
-const TABS: { id: SettingsTab; label: string; icon: FiticonAssetIcon }[] = [
+const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: "audio", label: "Audio", icon: voiceLight },
   { id: "video", label: "Video", icon: videoLight },
 ];
@@ -149,7 +149,7 @@ function SettingRow({ label, trailing, children }: { label: string; trailing: Re
 
 interface DeviceSelectProps {
   label: string;
-  icon: FiticonAssetIcon;
+  icon: LucideIcon;
   devices: MediaDeviceInfo[];
   value: string;
   onChange: (deviceId: string) => void;

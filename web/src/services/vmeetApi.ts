@@ -1,51 +1,70 @@
-import { z } from "zod";
+import { makeRoomCode } from "@/lib/roomCode";
 
-// Validasi di boundary (SOP FE #4): respons API tidak dipercaya mentah-mentah.
-const envelope = <T extends z.ZodTypeAny>(data: T) => z.object({ success: z.literal(true), data });
+// PROTOTIPE: tidak ada backend. Sesi dan ruang rapat disimulasikan di browser (localStorage).
+// Tim BE: ganti isi objek `vmeetApi` ini dengan pemanggilan API sebenarnya (login SSO, buat ruang, token LiveKit).
 
-const userSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string().nullable(),
-  picture: z.string().nullable().optional().default(null),
-  provider: z.enum(["sderp", "google", "dev"]),
-});
-const roomSchema = z.object({ code: z.string() });
-const roomTokenSchema = z.object({ token: z.string(), serverUrl: z.string() });
-const authProvidersSchema = z.object({
-  providers: z.array(z.enum(["sderp", "google", "dev"])),
-  googleAllowedDomains: z.array(z.string()),
-});
+export type AuthProvider = "sderp" | "google" | "dev";
 
-export type AuthProvider = z.infer<typeof authProvidersSchema>["providers"][number];
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string | null;
+  picture: string | null;
+  provider: AuthProvider;
+};
 
-export type CurrentUser = z.infer<typeof userSchema>;
-export type RoomToken = z.infer<typeof roomTokenSchema>;
+export type RoomToken = { token: string; serverUrl: string };
 
 export class UnauthenticatedError extends Error {}
 
-async function request<T extends z.ZodTypeAny>(path: string, schema: T, init?: RequestInit): Promise<z.infer<T>> {
-  const response = await fetch(path, { credentials: "same-origin", ...init });
-  if (response.status === 401) throw new UnauthenticatedError("Sesi berakhir");
-  if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status})`);
-  return envelope(schema).parse(await response.json()).data;
-}
+const SESSION_KEY = "vmeet-prototype-user";
+const LATENCY_MS = 250;
+
+const wait = () => new Promise<void>((resolve) => setTimeout(resolve, LATENCY_MS));
+
+const readUser = (): CurrentUser | null => {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const signInPrototype = (name: string) => {
+  const trimmed = name.trim() || "Pengguna Falah";
+  const user: CurrentUser = {
+    id: `dev-${trimmed.toLowerCase().replace(/\s+/g, "-")}`,
+    name: trimmed,
+    email: `${trimmed.toLowerCase().replace(/\s+/g, ".")}@falah.one`,
+    picture: null,
+    provider: "dev",
+  };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+};
 
 export const vmeetApi = {
-  getAuthProviders: () => request("/api/auth/providers", authProvidersSchema),
-  getCurrentUser: () => request("/api/users/me", userSchema),
-  createRoom: () => request("/api/rooms", roomSchema, { method: "POST" }),
-  createRoomToken: (code: string) =>
-    request(`/api/rooms/${encodeURIComponent(code)}/tokens`, roomTokenSchema, { method: "POST" }),
-  logout: () => fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }),
+  getAuthProviders: async () => ({ providers: ["dev"] as AuthProvider[], googleAllowedDomains: [] as string[] }),
+  getCurrentUser: async (): Promise<CurrentUser> => {
+    await wait();
+    const user = readUser();
+    if (!user) throw new UnauthenticatedError("Belum masuk");
+    return user;
+  },
+  createRoom: async () => {
+    await wait();
+    return { code: makeRoomCode() };
+  },
+  createRoomToken: async (code: string): Promise<RoomToken> => {
+    void code;
+    await wait();
+    return { token: "prototype", serverUrl: "" };
+  },
+  logout: async () => {
+    localStorage.removeItem(SESSION_KEY);
+  },
 };
 
-export const buildLoginUrl = (provider: AuthProvider, returnTo: string, devName?: string) => {
-  const params = new URLSearchParams({ provider, returnTo, ...(devName && { name: devName }) });
-  return `/api/auth/login?${params}`;
-};
-
-// replace (bukan push): halaman yang butuh login tidak tertinggal di history, jadi Back tidak kembali ke sana.
-// Muat ulang penuh agar cache query sesi lama ikut terbuang.
+// replace (bukan push): halaman yang butuh login tidak tertinggal di history.
 export const redirectToLogin = (returnTo: string = window.location.pathname) =>
   window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);

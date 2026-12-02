@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { id as idLocale } from "date-fns/locale";
-import { AnimatedIcon } from "fiticon";
-import { arrowLeft2Light, arrowRight2Light, calendarLight } from "@fiticon-kit/assets-essential";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { ChevronLeft as arrowLeft2Light, ChevronRight as arrowRight2Light, CalendarDays as calendarLight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

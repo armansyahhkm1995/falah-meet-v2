@@ -1,9 +1,0 @@
-# Config LiveKit Vmeet. Dipakai di lokal dan nanti di 10.70.0.29.
-# Key/secret TIDAK di sini: diisi lewat env LIVEKIT_KEYS (lihat .env.example).
-port: 7880
-rtc:
-  tcp_port: 7881
-  udp_port: 7882          # satu port UDP (mux) supaya infra cukup forward 1 port
-  use_external_ip: false  # lokal & tahap 1 (LAN). Tahap 2: true atau node_ip publik
-logging:
-  level: info

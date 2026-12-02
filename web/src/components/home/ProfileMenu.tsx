@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AnimatedIcon } from "fiticon";
-import { logoutLight } from "@fiticon-kit/assets-essential";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { LogOut as logoutLight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { UserAvatar } from "@/components/ui/user-avatar";
