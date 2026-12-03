@@ -10,6 +10,7 @@ import {
   Video as videoLight,
   Mic as voiceLight,
   Volume2 as volumeUpLight,
+  Film,
   Pencil,
   Trash2,
   UserPlus,
@@ -18,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RecordingSettings } from "@/components/home/settings/RecordingSettings";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isMediaSupported, useAudioLevel, useDeviceList, useMediaStream } from "@/hooks/useMediaPreview";
@@ -28,11 +30,12 @@ import { MIN_PASSWORD_LENGTH, SUPER_ADMIN_ID, isSuperAdminId, type PublicAccount
 import { createAdmin, deleteAdmin, fetchAdmins, updateAdmin } from "@/services/accountsApi";
 import { cn } from "@/lib/utils";
 
-type SettingsTab = "audio" | "video" | "admin";
+type SettingsTab = "audio" | "video" | "recordings" | "admin";
 
-const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
+const TABS: { id: SettingsTab; label: string; icon: LucideIcon; isAdminOnly?: boolean }[] = [
   { id: "audio", label: "Audio", icon: voiceLight },
   { id: "video", label: "Video", icon: videoLight },
+  { id: "recordings", label: "Rekaman", icon: Film, isAdminOnly: true },
   { id: "admin", label: "Admin", icon: settingLight },
 ];
 
@@ -66,7 +69,7 @@ export function SettingsDialog() {
           <nav aria-label="Kategori setelan" className="flex flex-wrap items-center gap-1 border-b px-4 pt-4 pb-3 md:flex-col md:items-stretch md:flex-nowrap md:border-r md:border-b-0 md:px-0 md:py-6 md:pr-3">
             <DialogTitle className="w-full px-1 pr-10 pb-1 text-xl font-normal md:mb-4 md:px-6 md:pb-0">Setelan</DialogTitle>
             <DialogDescription className="sr-only">Pilih mikrofon, pengeras suara, dan kamera untuk rapat.</DialogDescription>
-            {TABS.map((tab) => (
+            {TABS.filter((tab) => !tab.isAdminOnly || isAdmin).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -85,7 +88,7 @@ export function SettingsDialog() {
 
           {/* key: membuka ulang perangkat saat ganti tab, sehingga kamera mati ketika tab Audio dibuka */}
           <div key={activeTab} className="vmeet-text-swap min-w-0 overflow-y-auto px-5 pt-5 pb-6 md:px-8 md:pt-16 md:pb-8">
-            {activeTab === "audio" ? <AudioSettings /> : activeTab === "video" ? <VideoSettings /> : <AdminSettings currentUserId={currentUser?.id} />}
+            {activeTab === "audio" ? <AudioSettings /> : activeTab === "video" ? <VideoSettings /> : activeTab === "recordings" ? <RecordingSettings /> : <AdminSettings currentUserId={currentUser?.id} />}
           </div>
         </div>
       </DialogContent>

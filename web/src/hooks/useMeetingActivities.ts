@@ -1,5 +1,7 @@
 "use client";
 
+import { startRecordingEntry, stopRecordingEntry } from "@/lib/recordings";
+import type { RecordingResolution } from "@/lib/recordingResolution";
 import { useEffect, useRef, useState } from "react";
 import type { SketchElement } from "@/components/ui/excalidraw/sketch";
 import { useRoomBus } from "@/hooks/useRoomBus";
@@ -320,4 +322,60 @@ export function useMeetingWhiteboard(roomCode: string, identity: RoomIdentity) {
   };
 
   return { isOpen, elements, remoteRevision, setBoardOpen, syncElements };
+}
+
+// ---------------------------------------------------------------- Rekam rapat
+
+export type RecordingState = { startedAt: string; resolution: RecordingResolution; startedById: string; startedByName: string };
+
+type RecordingMessage =
+  | { type: "start"; state: RecordingState }
+  | { type: "stop" }
+  | { type: "sync-request" }
+  | { type: "snapshot"; state: RecordingState };
+
+/// Status rekaman rapat. Hanya admin yang memulai/menghentikan; semua peserta melihat tanda "Merekam".
+/// Prototipe: tidak ada perekam sungguhan, hanya catatan rekaman di browser admin yang memulainya.
+export function useMeetingRecording(roomCode: string, identity: RoomIdentity) {
+  const [state, setState] = useState<RecordingState | null>(null);
+  const stateRef = useRef(state);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const post = useRoomBus<RecordingMessage>(
+    roomCode,
+    "recording",
+    (message, reply) => {
+      if (message.type === "sync-request") {
+        if (stateRef.current) reply({ type: "snapshot", state: stateRef.current });
+        return;
+      }
+      if (message.type === "stop") {
+        setState(null);
+        stopRecordingEntry(roomCode);
+        return;
+      }
+      setState(message.state);
+    },
+    { onOpen: (send) => send({ type: "sync-request" }) },
+  );
+
+  const startRecording = (resolution: RecordingResolution) => {
+    if (!identity.isAdmin || stateRef.current) return;
+    const next: RecordingState = { startedAt: new Date().toISOString(), resolution, startedById: identity.id, startedByName: identity.name };
+    setState(next);
+    startRecordingEntry(roomCode, resolution, identity.id, next.startedAt);
+    post({ type: "start", state: next });
+  };
+
+  const stopRecording = () => {
+    if (!identity.isAdmin || !stateRef.current) return;
+    setState(null);
+    stopRecordingEntry(roomCode);
+    post({ type: "stop" });
+  };
+
+  return { recording: state, startRecording, stopRecording };
 }

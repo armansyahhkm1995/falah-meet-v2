@@ -15,6 +15,7 @@ Video meeting internal Falah Tech. Repo ini berisi **prototipe antarmuka (UI/UX)
 - Sinkronisasi antar-peserta (polling, catatan, papan tulis, pilih peserta acak, daftar hadir) lewat `web/src/lib/roomTransport.ts`: `BroadcastChannel` untuk tab di browser yang sama, plus relay Redis (`/api/room-bus`) agar lintas perangkat. Tanpa Redis, hanya jalur `BroadcastChannel` yang aktif.
 - Super admin (`SUPER_ADMIN_ID` di `web/src/lib/dummyUsers.ts`) dapat mengedit dan menghapus admin lain di tab Admin. Admin biasa hanya bisa melihat daftar dan menambah admin.
 - Pilih peserta acak tidak memilih admin.
+- Rekam rapat (panel Aktivitas) hanya bisa dimulai/dihentikan admin; semua peserta melihat tanda "Merekam". Hasilnya tampil di Setelan, tab Rekaman (hanya admin): proses, unduh, hapus. Di prototipe ini hanya catatan di `localStorage` browser admin (`web/src/lib/recordings.ts`) dan berkas unduhannya contoh; perekam sungguhan ada di backend.
 - Admin yang ditambahkan lewat menu Admin disimpan di Redis (`/api/accounts`), sehingga bisa dipakai login di perangkat lain. Tanpa Redis, tersimpan di browser ini saja.
 - Pembuatan ruang rapat membuat kode acak di browser. Tidak ada server yang menyimpan ruang.
 - Ruang rapat membuka UI tanpa koneksi LiveKit, jadi video peserta lain dan chat belum berfungsi.

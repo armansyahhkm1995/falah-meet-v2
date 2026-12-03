@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { BarChart3, ChevronLeft, Lock, NotebookPen, PenTool, Shuffle } from "lucide-react";
+import { BarChart3, ChevronLeft, Disc, Lock, NotebookPen, PenTool, Shuffle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -21,6 +21,9 @@ type ActivitiesPanelProps = {
   notesHtml: string;
   isWhiteboardOpen: boolean;
   isPickActive: boolean;
+  isRecording: boolean;
+  recordedBy: string | null;
+  onToggleRecording: () => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionId: string) => void;
   onClosePoll: (pollId: string) => void;
@@ -44,6 +47,9 @@ export function ActivitiesPanel({
   notesHtml,
   isWhiteboardOpen,
   isPickActive,
+  isRecording,
+  recordedBy,
+  onToggleRecording,
   onCreatePoll,
   onVotePoll,
   onClosePoll,
@@ -88,6 +94,39 @@ export function ActivitiesPanel({
           ? "Kamu admin rapat: kamu yang memulai dan mengakhiri fitur interaktif."
           : "Fitur interaktif dikendalikan admin rapat. Kamu bisa menjawab polling dan ikut menggambar di papan tulis."}
       </p>
+
+      <div className="flex items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50/40 p-3.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500">
+          <Disc aria-hidden className={cn("size-4", isRecording && "animate-pulse")} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-medium text-slate-800">Rekam rapat</h3>
+          <p id="recording-notice" role="status" className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {isRecording
+              ? isAdmin
+                ? "Rekaman sedang berlangsung. Hasilnya muncul di Setelan, tab Rekaman."
+                : `Rapat ini sedang direkam${recordedBy ? ` oleh ${recordedBy}` : ""}.`
+              : isAdmin
+                ? "Siap merekam. Hasilnya muncul di Setelan, tab Rekaman."
+                : "Hanya admin yang bisa merekam rapat."}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isRecording}
+          aria-label="Rekam rapat"
+          aria-describedby="recording-notice"
+          disabled={!isAdmin}
+          onClick={onToggleRecording}
+          className={cn(
+            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            isRecording ? "bg-red-500" : "bg-slate-200",
+          )}
+        >
+          <span aria-hidden className={cn("inline-block size-5 rounded-full bg-white shadow-xs transition-transform", isRecording ? "translate-x-5" : "translate-x-0.5")} />
+        </button>
+      </div>
 
       <ToolCard
         icon={<BarChart3 aria-hidden className="size-4" />}

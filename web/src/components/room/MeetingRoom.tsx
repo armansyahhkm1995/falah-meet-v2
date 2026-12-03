@@ -13,11 +13,13 @@ import { ReactionOverlay } from "@/components/room/ReactionOverlay";
 import { SettingsPanel } from "@/components/room/SettingsPanel";
 import { SidePanel } from "@/components/room/SidePanel";
 import { WhiteboardStage } from "@/components/room/WhiteboardStage";
+import { RecordingStartDialog } from "@/components/room/RecordingStartDialog";
 import { PickerOverlay } from "@/components/room/PickerOverlay";
 import { PollOverlay } from "@/components/room/PollOverlay";
 import { useLiveCaptions } from "@/hooks/useLiveCaptions";
 import {
   useMeetingNotes,
+  useMeetingRecording,
   useMeetingPolls,
   useMeetingWhiteboard,
   useRandomPicker,
@@ -51,6 +53,8 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
   const picker = useRandomPicker(roomCode, identity, presence);
   const whiteboard = useMeetingWhiteboard(roomCode, identity);
   const isMobile = useIsMobile();
+  const recordingState = useMeetingRecording(roomCode, identity);
+  const [isRecordDialogOpen, setIsRecordDialogOpen] = useState(false);
   const [layout, setLayout] = useState<MeetingLayout>(MEETING_LAYOUT.AUTO);
   const [pinnedIdentity, setPinnedIdentity] = useState<string | null>(null);
   const hasStartedShareRef = useRef(false);
@@ -86,6 +90,12 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
         notesHtml={notes.notesHtml}
         isWhiteboardOpen={whiteboard.isOpen}
         isPickActive={picker.pick !== null}
+        isRecording={recordingState.recording !== null}
+        recordedBy={recordingState.recording?.startedByName ?? null}
+        onToggleRecording={() => {
+          if (recordingState.recording) recordingState.stopRecording();
+          else setIsRecordDialogOpen(true);
+        }}
         onCreatePoll={pollState.createPoll}
         onVotePoll={pollState.votePoll}
         onClosePoll={pollState.closePoll}
@@ -121,6 +131,15 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
           )}
           <PollOverlay polls={pollState.polls} identity={identity} onVote={pollState.votePoll} onClose={pollState.closePoll} />
           <PickerOverlay pick={picker.pick} identity={identity} onClose={picker.closePick} onPickAgain={picker.startPick} />
+          {recordingState.recording && (
+            <div
+              role="status"
+              className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full border border-red-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm backdrop-blur"
+            >
+              <span aria-hidden className="size-2 animate-pulse rounded-full bg-red-500" />
+              Merekam
+            </div>
+          )}
           <ReactionOverlay reactions={reactions} onReactionEnd={removeReaction} />
           <CaptionsOverlay
             isEnabled={captions.isEnabled}
@@ -152,8 +171,18 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
         onToggleCaptions={captions.toggleCaptions}
         onSendReaction={sendReaction}
         onLeave={() => {
+          // Admin yang merekam lalu keluar: rekaman dihentikan agar tersimpan.
+          if (recordingState.recording?.startedById === identity.id) recordingState.stopRecording();
           void room.disconnect();
           onLeave?.();
+        }}
+      />
+      <RecordingStartDialog
+        isOpen={isRecordDialogOpen}
+        onOpenChange={setIsRecordDialogOpen}
+        onStart={(resolution) => {
+          recordingState.startRecording(resolution);
+          if (isMobile) closePanel();
         }}
       />
       <RoomAudioRenderer />
