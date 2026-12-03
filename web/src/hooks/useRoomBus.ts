@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { acquireTransport, releaseTransport } from "@/lib/roomTransport";
 
 type RoomBusOptions<T> = {
   /// Dipanggil sekali setelah kanal terbuka, mis. untuk meminta status terkini dari peserta lain.
@@ -9,17 +10,16 @@ type RoomBusOptions<T> = {
   onClose?: (post: (message: T) => void) => void;
 };
 
-/// Kanal pesan antar-peserta untuk PROTOTIPE: BroadcastChannel, jadi hanya menjangkau tab/jendela
-/// browser yang sama (cukup untuk mencoba dengan dua tab). Pesan tidak kembali ke pengirim, jadi
-/// pemanggil menerapkan perubahan lokal sendiri.
-/// Tim BE: ganti isinya dengan LiveKit data channel (`useDataChannel`) tanpa mengubah pemakainya.
+/// Kanal pesan antar-peserta untuk PROTOTIPE (lihat lib/roomTransport.ts). Pesan tidak kembali ke
+/// pengirim, jadi pemanggil menerapkan perubahan lokal sendiri.
+/// Tim BE: ganti dengan LiveKit data channel (`useDataChannel`) tanpa mengubah pemakainya.
 export function useRoomBus<T>(
   roomCode: string,
   topic: string,
   onMessage: (message: T, post: (message: T) => void) => void,
   options: RoomBusOptions<T> = {},
 ) {
-  const channelRef = useRef<BroadcastChannel | null>(null);
+  const transportRef = useRef<ReturnType<typeof acquireTransport> | null>(null);
   const messageHandlerRef = useRef(onMessage);
   const optionsRef = useRef(options);
 
@@ -28,18 +28,18 @@ export function useRoomBus<T>(
     optionsRef.current = options;
   });
 
-  const post = useCallback((message: T) => channelRef.current?.postMessage(message), []);
+  const post = useCallback((message: T) => transportRef.current?.post(topic, message), [topic]);
 
   useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel(`vmeet:${roomCode}:${topic}`);
-    channel.onmessage = (event: MessageEvent<T>) => messageHandlerRef.current(event.data, post);
-    channelRef.current = channel;
+    const transport = acquireTransport(roomCode);
+    transportRef.current = transport;
+    const unsubscribe = transport.subscribe(topic, (message) => messageHandlerRef.current(message as T, post));
     optionsRef.current.onOpen?.(post);
     return () => {
       optionsRef.current.onClose?.(post);
-      channel.close();
-      channelRef.current = null;
+      unsubscribe();
+      transportRef.current = null;
+      releaseTransport(roomCode);
     };
   }, [roomCode, topic, post]);
 

@@ -15,6 +15,8 @@ export type DummyAccount = {
   role: UserRole;
 };
 
+export type PublicAccount = Pick<DummyAccount, "id" | "name" | "email" | "role">;
+
 export const DUMMY_ACCOUNTS: DummyAccount[] = [
   { id: "u-admin-1", name: "Super Admin", email: "admin@falah.one", password: "admin123", role: "admin" },
   { id: "u-admin-2", name: "Rina Kusuma", email: "rina.kusuma@falah.one", password: "admin123", role: "admin" },
@@ -23,56 +25,55 @@ export const DUMMY_ACCOUNTS: DummyAccount[] = [
   { id: "u-member-2", name: "Fajar Nugroho", email: "fajar.nugroho@falah.one", password: "user123", role: "member" },
 ];
 
-const EXTRA_ACCOUNTS_KEY = "vmeet-prototype-extra-admins";
+export const toPublicAccount = ({ id, name, email, role }: DummyAccount): PublicAccount => ({ id, name, email, role });
 
-// Admin yang ditambahkan lewat menu Admin. PROTOTIPE: hanya tersimpan di browser ini (localStorage).
-const readExtraAccounts = (): DummyAccount[] => {
+export const findBuiltInAccount = (email: string, password: string) =>
+  DUMMY_ACCOUNTS.find((account) => account.email === email.trim().toLowerCase() && account.password === password);
+
+export const MIN_PASSWORD_LENGTH = 6;
+
+/// Validasi admin baru (dipakai klien dan route API). Mengembalikan pesan galat, atau null jika valid.
+export function validateNewAdmin(input: { name: string; email: string; password: string }): string | null {
+  if (!input.name.trim()) return "Nama wajib diisi.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) return "Format email tidak valid.";
+  if (input.password.length < MIN_PASSWORD_LENGTH) return `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`;
+  return null;
+}
+
+// ---- Cadangan lokal: dipakai hanya jika Redis belum dihubungkan (admin baru tersimpan di browser ini).
+
+const LOCAL_ACCOUNTS_KEY = "vmeet-prototype-extra-admins";
+
+const readLocalAccounts = (): DummyAccount[] => {
   try {
-    const raw = localStorage.getItem(EXTRA_ACCOUNTS_KEY);
+    const raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
     return raw ? (JSON.parse(raw) as DummyAccount[]) : [];
   } catch {
     return [];
   }
 };
 
-const allAccounts = () => [...DUMMY_ACCOUNTS, ...readExtraAccounts()];
+export const findLocalAccount = (email: string, password: string) =>
+  readLocalAccounts().find((account) => account.email === email.trim().toLowerCase() && account.password === password);
 
-export const findAccount = (email: string, password: string) =>
-  allAccounts().find((account) => account.email === email.trim().toLowerCase() && account.password === password);
+export const listLocalAdmins = (): PublicAccount[] => readLocalAccounts().map(toPublicAccount);
 
-/// Daftar pengguna berperan admin (tanpa kata sandi), untuk tab Admin di Setelan.
-export const listAdmins = () =>
-  allAccounts()
-    .filter((account) => account.role === "admin")
-    .map(({ id, name, email, role }) => ({ id, name, email, role }));
-
-export const MIN_PASSWORD_LENGTH = 6;
-
-type AddAdminResult = { ok: true } | { ok: false; error: string };
-
-/// Menambah pengguna baru sebagai admin. Tim BE: ganti dengan endpoint manajemen pengguna.
-export function addAdminAccount(input: { name: string; email: string; password: string }): AddAdminResult {
-  const name = input.name.trim();
+export function addLocalAdmin(input: { name: string; email: string; password: string }): string | null {
   const email = input.email.trim().toLowerCase();
-  if (!name) return { ok: false, error: "Nama wajib diisi." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Format email tidak valid." };
-  if (input.password.length < MIN_PASSWORD_LENGTH) {
-    return { ok: false, error: `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.` };
-  }
-  if (allAccounts().some((account) => account.email === email)) {
-    return { ok: false, error: "Email sudah terdaftar." };
+  if ([...DUMMY_ACCOUNTS, ...readLocalAccounts()].some((account) => account.email === email)) {
+    return "Email sudah terdaftar.";
   }
   const account: DummyAccount = {
     id: `u-admin-${Date.now()}`,
-    name,
+    name: input.name.trim(),
     email,
     password: input.password,
     role: "admin",
   };
   try {
-    localStorage.setItem(EXTRA_ACCOUNTS_KEY, JSON.stringify([...readExtraAccounts(), account]));
+    localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify([...readLocalAccounts(), account]));
   } catch {
-    return { ok: false, error: "Tidak bisa menyimpan di browser ini." };
+    return "Tidak bisa menyimpan di browser ini.";
   }
-  return { ok: true };
+  return null;
 }

@@ -1,4 +1,5 @@
-import { findAccount, type UserRole } from "@/lib/dummyUsers";
+import type { UserRole } from "@/lib/dummyUsers";
+import { loginAccount } from "@/services/accountsApi";
 import { makeRoomCode } from "@/lib/roomCode";
 
 // PROTOTIPE: tidak ada backend. Sesi dan ruang rapat disimulasikan di browser (localStorage).
@@ -47,8 +48,7 @@ export const vmeetApi = {
   },
   /// Login dengan email dan kata sandi dummy (lihat lib/dummyUsers.ts).
   signIn: async (email: string, password: string): Promise<CurrentUser> => {
-    await wait();
-    const account = findAccount(email, password);
+    const account = await loginAccount(email, password);
     if (!account) throw new InvalidCredentialsError("Email atau kata sandi salah");
     const user: CurrentUser = {
       id: account.id,

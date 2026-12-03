@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { usePersistentUserChoices } from "@livekit/components-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
@@ -21,7 +22,8 @@ import { isMediaSupported, useAudioLevel, useDeviceList, useMediaStream } from "
 import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useCurrentUser } from "@/hooks/useVmeet";
-import { MIN_PASSWORD_LENGTH, addAdminAccount, listAdmins } from "@/lib/dummyUsers";
+import { MIN_PASSWORD_LENGTH } from "@/lib/dummyUsers";
+import { createAdmin, fetchAdmins } from "@/services/accountsApi";
 import { cn } from "@/lib/utils";
 
 type SettingsTab = "audio" | "video" | "admin";
@@ -91,7 +93,9 @@ export function SettingsDialog() {
 
 /// Tab Admin: daftar pengguna berperan admin dan form menambah admin baru. Hanya dapat dibuka admin.
 function AdminSettings({ currentUserId }: { currentUserId?: string }) {
-  const [admins, setAdmins] = useState(listAdmins);
+  const queryClient = useQueryClient();
+  const { data: admins = [], isPending } = useQuery({ queryKey: ["admins"], queryFn: fetchAdmins });
+  const [isSaving, setIsSaving] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -99,14 +103,16 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [addedName, setAddedName] = useState<string | null>(null);
 
-  const handleAdd = (event: FormEvent<HTMLFormElement>) => {
+  const handleAdd = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = addAdminAccount({ name, email, password });
-    if (!result.ok) {
-      setErrorMessage(result.error);
+    setIsSaving(true);
+    const error = await createAdmin({ name, email, password });
+    setIsSaving(false);
+    if (error) {
+      setErrorMessage(error);
       return;
     }
-    setAdmins(listAdmins());
+    await queryClient.invalidateQueries({ queryKey: ["admins"] });
     setAddedName(name.trim());
     setErrorMessage(null);
     setName("");
@@ -141,7 +147,7 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Total {admins.length} admin.</p>
+      <p className="text-xs text-muted-foreground">{isPending ? "Memuat daftar admin..." : `Total ${admins.length} admin.`}</p>
 
       {addedName && !isAdding && (
         <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
@@ -188,8 +194,8 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
             >
               Batal
             </Button>
-            <Button type="submit" className="rounded-full px-5">
-              Simpan
+            <Button type="submit" disabled={isSaving} className="rounded-full px-5">
+              {isSaving ? "Menyimpan..." : "Simpan"}
             </Button>
           </div>
         </form>
@@ -207,7 +213,7 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
           Tambah admin
         </Button>
       )}
-      <p className="text-xs text-muted-foreground">Prototipe: admin baru hanya tersimpan di browser ini.</p>
+      
     </section>
   );
 }

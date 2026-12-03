@@ -216,12 +216,18 @@ export function useRandomPicker(roomCode: string, identity: RoomIdentity, member
 
 type PresenceMessage = { type: "hello" | "here"; member: PickMember } | { type: "bye"; id: string };
 
-/// Peserta lain yang terdeteksi di ruang yang sama (tab lain di browser ini), tanpa diri sendiri.
+const PRESENCE_HEARTBEAT_MS = 10_000;
+const PRESENCE_TIMEOUT_MS = 30_000;
+
+type SeenMember = PickMember & { seenAt: number };
+
+/// Peserta lain yang terdeteksi di ruang yang sama, tanpa diri sendiri. Peserta yang berhenti
+/// mengirim tanda hadir (tab ditutup mendadak) dihapus setelah beberapa detik.
 export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
-  const [others, setOthers] = useState<PickMember[]>([]);
+  const [others, setOthers] = useState<SeenMember[]>([]);
   const self: PickMember = { id: identity.id, name: identity.name };
 
-  useRoomBus<PresenceMessage>(
+  const post = useRoomBus<PresenceMessage>(
     roomCode,
     "presence",
     (message, reply) => {
@@ -229,7 +235,8 @@ export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
         setOthers((current) => current.filter((member) => member.id !== message.id));
         return;
       }
-      setOthers((current) => (current.some((member) => member.id === message.member.id) ? current : [...current, message.member]));
+      const seenMember: SeenMember = { ...message.member, seenAt: Date.now() };
+      setOthers((current) => [...current.filter((member) => member.id !== seenMember.id), seenMember]);
       if (message.type === "hello") reply({ type: "here", member: self });
     },
     {
@@ -238,10 +245,20 @@ export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
     },
   );
 
-  return others;
+  useEffect(() => {
+    const interval = setInterval(() => {
+      post({ type: "here", member: { id: identity.id, name: identity.name } });
+      setOthers((current) => current.filter((member) => Date.now() - member.seenAt < PRESENCE_TIMEOUT_MS));
+    }, PRESENCE_HEARTBEAT_MS);
+    return () => clearInterval(interval);
+  }, [post, identity.id, identity.name]);
+
+  return others.map(({ id, name }) => ({ id, name }));
 }
 
 // ---------------------------------------------------------------- Papan tulis
+
+const WHITEBOARD_SYNC_MS = 400;
 
 type WhiteboardMessage =
   | { type: "sync"; elements: SketchElement[] }
@@ -292,9 +309,13 @@ export function useMeetingWhiteboard(roomCode: string, identity: RoomIdentity) {
     post({ type: "open", isOpen: nextOpen });
   };
 
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Gambar dikirim paling sering tiap WHITEBOARD_SYNC_MS (hanya versi terbaru), agar tidak membanjiri relay.
   const syncElements = (nextElements: SketchElement[]) => {
     setElements(nextElements);
-    post({ type: "sync", elements: nextElements });
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => post({ type: "sync", elements: nextElements }), WHITEBOARD_SYNC_MS);
   };
 
   return { isOpen, elements, remoteRevision, setBoardOpen, syncElements };
