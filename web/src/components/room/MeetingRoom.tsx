@@ -6,7 +6,6 @@ import { ConnectionState } from "livekit-client";
 import { ActivitiesPanel } from "@/components/room/ActivitiesPanel";
 import { CaptionsOverlay } from "@/components/room/CaptionsOverlay";
 import { ChatPanel } from "@/components/room/ChatPanel";
-import { DetailsPanel } from "@/components/room/DetailsPanel";
 import { MeetingControlBar } from "@/components/room/MeetingControlBar";
 import { MeetingStage } from "@/components/room/MeetingStage";
 import { ParticipantsPanel } from "@/components/room/ParticipantsPanel";
@@ -75,7 +74,6 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
   };
 
   const panelContent = {
-    [MEETING_PANEL.DETAILS]: <DetailsPanel roomCode={roomCode} />,
     [MEETING_PANEL.PARTICIPANTS]: <ParticipantsPanel />,
     [MEETING_PANEL.CHAT]: <ChatPanel chatMessages={chat.chatMessages} isSending={chat.isSending} onSend={chat.send} />,
     [MEETING_PANEL.ACTIVITIES]: (

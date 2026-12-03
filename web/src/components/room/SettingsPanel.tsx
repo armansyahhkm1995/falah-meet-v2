@@ -6,7 +6,7 @@ import { useVideoQuality } from "@/hooks/useMeetingRoom";
 import { VIDEO_QUALITY_OPTIONS } from "@/lib/meeting";
 import { cn } from "@/lib/utils";
 
-/// Pengaturan rapat: kode ruangan (untuk mobile, karena bar bawah tidak memuatnya) dan kualitas video.
+/// Pengaturan kualitas video rapat (+ kode ruangan untuk mobile, karena bar bawah tidak memuatnya).
 export function SettingsPanel({ roomCode }: { roomCode: string }) {
   const { videoQuality, changeVideoQuality } = useVideoQuality();
 
@@ -18,7 +18,7 @@ export function SettingsPanel({ roomCode }: { roomCode: string }) {
 
       <section aria-labelledby="video-quality-heading" className="flex flex-col gap-2">
         <div>
-          <h3 id="video-quality-heading" className="text-sm font-semibold text-primary">Kualitas video</h3>
+          <h3 id="video-quality-heading" className="sr-only">Kualitas video</h3>
           <p className="text-xs text-muted-foreground">Kualitas kamera yang kamu kirim ke peserta lain.</p>
         </div>
         <div role="radiogroup" aria-labelledby="video-quality-heading" className="flex flex-col gap-2">

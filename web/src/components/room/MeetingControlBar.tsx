@@ -3,8 +3,8 @@
 import { useState, type ReactNode } from "react";
 import {
   Captions,
+  Gauge,
   Hand,
-  Info,
   LayoutGrid,
   Maximize2,
   MessageSquareText,
@@ -12,7 +12,6 @@ import {
   MonitorUp,
   MoreVertical,
   PhoneOff,
-  Settings,
   Shapes,
   Smile,
   Users,
@@ -181,9 +180,6 @@ export function MeetingControlBar({
       </div>
 
       <div role="toolbar" aria-label="Alat rapat" className="flex items-center gap-1 md:justify-end md:gap-2">
-        <PanelButton panel={MEETING_PANEL.DETAILS} label="Detail rapat" count={0} activePanel={activePanel} onTogglePanel={onTogglePanel}>
-          <Info />
-        </PanelButton>
         <PanelButton panel={MEETING_PANEL.PARTICIPANTS} label="Peserta" count={participantCount} activePanel={activePanel} onTogglePanel={onTogglePanel}>
           <Users />
         </PanelButton>
@@ -193,8 +189,8 @@ export function MeetingControlBar({
         <PanelButton panel={MEETING_PANEL.ACTIVITIES} label="Aktivitas" count={0} activePanel={activePanel} onTogglePanel={onTogglePanel}>
           <Shapes />
         </PanelButton>
-        <PanelButton panel={MEETING_PANEL.SETTINGS} label="Pengaturan" count={0} activePanel={activePanel} onTogglePanel={onTogglePanel}>
-          <Settings />
+        <PanelButton panel={MEETING_PANEL.SETTINGS} label="Kualitas video" count={0} activePanel={activePanel} onTogglePanel={onTogglePanel}>
+          <Gauge />
         </PanelButton>
       </div>
     </footer>

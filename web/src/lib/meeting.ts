@@ -2,7 +2,6 @@ import { VideoPresets, type VideoResolution } from "livekit-client";
 
 /// Panel samping di ruang rapat. Satu panel terbuka pada satu waktu.
 export const MEETING_PANEL = {
-  DETAILS: "details",
   PARTICIPANTS: "participants",
   CHAT: "chat",
   ACTIVITIES: "activities",
@@ -11,11 +10,10 @@ export const MEETING_PANEL = {
 export type MeetingPanel = (typeof MEETING_PANEL)[keyof typeof MEETING_PANEL];
 
 export const MEETING_PANEL_TITLES: Record<MeetingPanel, string> = {
-  details: "Detail rapat",
   participants: "Peserta",
   chat: "Percakapan",
   activities: "Aktivitas",
-  settings: "Pengaturan",
+  settings: "Kualitas video",
 };
 
 export const MEETING_LAYOUT = {
