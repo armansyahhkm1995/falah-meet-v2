@@ -8,7 +8,8 @@ type WhiteboardStageProps = {
   elements: SketchElement[];
   remoteRevision: number;
   onSyncElements: (elements: SketchElement[]) => void;
-  onClose: () => void;
+  /// Hanya admin yang bisa menutup papan tulis; peserta lain tidak diberi tombol tutup.
+  onClose?: () => void;
 };
 
 /// Papan tulis kolaboratif di panggung rapat menggunakan Fitcomp Excalidraw (Sketch).
@@ -22,6 +23,7 @@ export function WhiteboardStage({ elements, remoteRevision, onSyncElements, onCl
         defaultTool="free"
         className="h-full rounded-none border-0"
       />
+      {onClose && (
       <Button
         type="button"
         variant="secondary"
@@ -32,6 +34,7 @@ export function WhiteboardStage({ elements, remoteRevision, onSyncElements, onCl
         <X className="size-3.5" />
         Tutup papan tulis
       </Button>
+      )}
     </div>
   );
 }

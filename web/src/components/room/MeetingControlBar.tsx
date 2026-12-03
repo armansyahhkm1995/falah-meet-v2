@@ -173,18 +173,6 @@ export function MeetingControlBar({
               {isFullscreen ? <Minimize2 aria-hidden className="size-4 text-primary" /> : <Maximize2 aria-hidden className="size-4 text-primary" />}
               {isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                onTogglePanel(MEETING_PANEL.SETTINGS);
-                setIsMoreMenuOpen(false);
-              }}
-              className="h-10 w-full justify-start gap-3 rounded-xl px-3 text-slate-700 hover:bg-sky-50 hover:text-primary"
-            >
-              <Settings aria-hidden className="size-4 text-primary" />
-              Pengaturan
-            </Button>
           </PopoverContent>
         </Popover>
         <ControlButton label="Keluar dari rapat" tone="danger" onClick={onLeave} className="md:w-16">

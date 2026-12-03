@@ -14,8 +14,17 @@ import { ReactionOverlay } from "@/components/room/ReactionOverlay";
 import { SettingsPanel } from "@/components/room/SettingsPanel";
 import { SidePanel } from "@/components/room/SidePanel";
 import { WhiteboardStage } from "@/components/room/WhiteboardStage";
+import { PickerOverlay } from "@/components/room/PickerOverlay";
+import { PollOverlay } from "@/components/room/PollOverlay";
 import { useLiveCaptions } from "@/hooks/useLiveCaptions";
-import { useMeetingPolls, useMeetingQA, useMeetingWhiteboard } from "@/hooks/useMeetingActivities";
+import {
+  useMeetingNotes,
+  useMeetingPolls,
+  useMeetingWhiteboard,
+  useRandomPicker,
+  useRoomPresence,
+} from "@/hooks/useMeetingActivities";
+import { useRoomIdentity } from "@/hooks/useRoomIdentity";
 import { useMeetingPanels, useMeetingReactions, useRaiseHand } from "@/hooks/useMeetingRoom";
 import { MEETING_LAYOUT, MEETING_LAYOUT_ORDER, MEETING_PANEL, type MeetingLayout } from "@/lib/meeting";
 
@@ -36,10 +45,12 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
   const { isHandRaised, toggleHand } = useRaiseHand();
   const localSpeakerName = room.localParticipant.name || "Kamu";
   const captions = useLiveCaptions(localSpeakerName);
-  const pollState = useMeetingPolls();
-  const qaState = useMeetingQA();
-  const whiteboard = useMeetingWhiteboard();
-  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(false);
+  const identity = useRoomIdentity();
+  const presence = useRoomPresence(roomCode, identity);
+  const pollState = useMeetingPolls(roomCode, identity);
+  const notes = useMeetingNotes(roomCode, identity);
+  const picker = useRandomPicker(roomCode, identity, presence);
+  const whiteboard = useMeetingWhiteboard(roomCode, identity);
   const [layout, setLayout] = useState<MeetingLayout>(MEETING_LAYOUT.AUTO);
   const [pinnedIdentity, setPinnedIdentity] = useState<string | null>(null);
   const hasStartedShareRef = useRef(false);
@@ -69,17 +80,19 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
     [MEETING_PANEL.CHAT]: <ChatPanel chatMessages={chat.chatMessages} isSending={chat.isSending} onSend={chat.send} />,
     [MEETING_PANEL.ACTIVITIES]: (
       <ActivitiesPanel
+        roomCode={roomCode}
+        isAdmin={identity.isAdmin}
         polls={pollState.polls}
-        questions={qaState.questions}
-        localIdentity={pollState.localIdentity}
-        isWhiteboardOpen={isWhiteboardOpen}
+        localIdentity={identity.id}
+        notesHtml={notes.notesHtml}
+        isWhiteboardOpen={whiteboard.isOpen}
+        isPickActive={picker.pick !== null}
         onCreatePoll={pollState.createPoll}
         onVotePoll={pollState.votePoll}
         onClosePoll={pollState.closePoll}
-        onAskQuestion={qaState.askQuestion}
-        onToggleUpvote={qaState.toggleUpvote}
-        onToggleAnswered={qaState.toggleAnswered}
-        onToggleWhiteboard={() => setIsWhiteboardOpen((current) => !current)}
+        onUpdateNotes={notes.updateNotes}
+        onStartPick={picker.startPick}
+        onToggleWhiteboard={() => whiteboard.setBoardOpen(!whiteboard.isOpen)}
       />
     ),
     [MEETING_PANEL.SETTINGS]: <SettingsPanel roomCode={roomCode} />,
@@ -89,16 +102,18 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
     <div className="flex h-full flex-col gap-2 bg-(image:--falah-backdrop) p-2 md:gap-3 md:p-3">
       <div className="flex min-h-0 flex-1 gap-3">
         <main aria-label="Panggung rapat" className="relative min-h-0 min-w-0 flex-1">
-          {isWhiteboardOpen ? (
+          {whiteboard.isOpen ? (
             <WhiteboardStage
               elements={whiteboard.elements}
               remoteRevision={whiteboard.remoteRevision}
               onSyncElements={whiteboard.syncElements}
-              onClose={() => setIsWhiteboardOpen(false)}
+              onClose={identity.isAdmin ? () => whiteboard.setBoardOpen(false) : undefined}
             />
           ) : (
             <MeetingStage layout={layout} pinnedIdentity={pinnedIdentity} onTogglePin={handleTogglePin} />
           )}
+          <PollOverlay polls={pollState.polls} identity={identity} onVote={pollState.votePoll} onClose={pollState.closePoll} />
+          <PickerOverlay pick={picker.pick} identity={identity} onClose={picker.closePick} onPickAgain={picker.startPick} />
           <ReactionOverlay reactions={reactions} onReactionEnd={removeReaction} />
           <CaptionsOverlay
             isEnabled={captions.isEnabled}

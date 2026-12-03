@@ -7,13 +7,8 @@ import { LogOut as logoutLight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { USER_ROLE_LABELS } from "@/lib/dummyUsers";
 import { vmeetApi, type CurrentUser } from "@/services/vmeetApi";
-
-const PROVIDER_LABELS: Record<NonNullable<CurrentUser["provider"]>, string> = {
-  sderp: "SD-ERP",
-  google: "Google",
-  dev: "Mode pengembangan",
-};
 
 export function ProfileMenu({ user }: { user: CurrentUser }) {
   const queryClient = useQueryClient();
@@ -49,7 +44,7 @@ export function ProfileMenu({ user }: { user: CurrentUser }) {
           <div className="min-w-0">
             <p className="truncate font-medium">{user.name}</p>
             {user.email && <p className="truncate text-sm text-muted-foreground">{user.email}</p>}
-            <p className="mt-0.5 text-xs text-muted-foreground">Masuk lewat {PROVIDER_LABELS[user.provider]}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Peran: {USER_ROLE_LABELS[user.role]}</p>
           </div>
         </div>
         <Button variant="outline" size="lg" className="h-10 w-full gap-2 rounded-full" disabled={isLoggingOut} onClick={handleLogout}>

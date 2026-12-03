@@ -1,7 +1,8 @@
+import { findAccount, type UserRole } from "@/lib/dummyUsers";
 import { makeRoomCode } from "@/lib/roomCode";
 
 // PROTOTIPE: tidak ada backend. Sesi dan ruang rapat disimulasikan di browser (localStorage).
-// Tim BE: ganti isi objek `vmeetApi` ini dengan pemanggilan API sebenarnya (login SSO, buat ruang, token LiveKit).
+// Tim BE: ganti isi objek `vmeetApi` ini dengan pemanggilan API sebenarnya (login, buat ruang, token LiveKit).
 
 export type AuthProvider = "sderp" | "google" | "dev";
 
@@ -11,11 +12,13 @@ export type CurrentUser = {
   email: string | null;
   picture: string | null;
   provider: AuthProvider;
+  role: UserRole;
 };
 
 export type RoomToken = { token: string; serverUrl: string };
 
 export class UnauthenticatedError extends Error {}
+export class InvalidCredentialsError extends Error {}
 
 const SESSION_KEY = "vmeet-prototype-user";
 const LATENCY_MS = 250;
@@ -25,22 +28,13 @@ const wait = () => new Promise<void>((resolve) => setTimeout(resolve, LATENCY_MS
 const readUser = (): CurrentUser | null => {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CurrentUser;
+    // Sesi dari versi lama (tanpa peran) dianggap tidak valid.
+    return parsed.role ? parsed : null;
   } catch {
     return null;
   }
-};
-
-export const signInPrototype = (name: string) => {
-  const trimmed = name.trim() || "Pengguna Falah";
-  const user: CurrentUser = {
-    id: `dev-${trimmed.toLowerCase().replace(/\s+/g, "-")}`,
-    name: trimmed,
-    email: `${trimmed.toLowerCase().replace(/\s+/g, ".")}@falah.one`,
-    picture: null,
-    provider: "dev",
-  };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
 };
 
 export const vmeetApi = {
@@ -49,6 +43,22 @@ export const vmeetApi = {
     await wait();
     const user = readUser();
     if (!user) throw new UnauthenticatedError("Belum masuk");
+    return user;
+  },
+  /// Login dengan email dan kata sandi dummy (lihat lib/dummyUsers.ts).
+  signIn: async (email: string, password: string): Promise<CurrentUser> => {
+    await wait();
+    const account = findAccount(email, password);
+    if (!account) throw new InvalidCredentialsError("Email atau kata sandi salah");
+    const user: CurrentUser = {
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      picture: null,
+      provider: "dev",
+      role: account.role,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     return user;
   },
   createRoom: async () => {

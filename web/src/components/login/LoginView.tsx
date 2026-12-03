@@ -2,31 +2,53 @@
 
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageTransition } from "@/components/motion/PageTransition";
 import { MeetingIllustration } from "@/components/login/MeetingIllustration";
-import { signInPrototype } from "@/services/vmeetApi";
+import { DUMMY_ACCOUNTS } from "@/lib/dummyUsers";
+import { InvalidCredentialsError, vmeetApi } from "@/services/vmeetApi";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  FORBIDDEN_DOMAIN: "Akun Google tersebut tidak diizinkan masuk. Pastikan emailnya sudah terverifikasi, atau coba akun lain.",
-  UNAUTHENTICATED: "Proses masuk dibatalkan atau kedaluwarsa. Silakan coba lagi.",
-  UPSTREAM_ERROR: "Layanan login sedang bermasalah. Coba beberapa saat lagi.",
-};
-const DEFAULT_ERROR = "Gagal masuk. Silakan coba lagi.";
+const DEMO_ADMIN = DUMMY_ACCOUNTS.find((account) => account.role === "admin");
+const DEMO_MEMBER = DUMMY_ACCOUNTS.find((account) => account.role === "member");
 
 export function LoginView() {
   const searchParams = useSearchParams();
-  const errorCode = searchParams.get("error");
   const returnTo = searchParams.get("returnTo") ?? "/";
-  const [devName, setDevName] = useState("");
+  const isAdminLogin = searchParams.get("admin") === "1";
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Prototipe: masuk cukup dengan nama (tanpa SSO). Tim BE mengganti ini dengan alur login sebenarnya.
-  const handleDevSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // Prototipe: kredensial dummy (lib/dummyUsers.ts). Tim BE mengganti ini dengan login sebenarnya.
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    signInPrototype(devName);
-    const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
-    window.location.assign(target);
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const user = await vmeetApi.signIn(email, password);
+      if (isAdminLogin && user.role !== "admin") {
+        // Sesi non-admin tidak dipakai untuk menu Admin.
+        await vmeetApi.logout();
+        setErrorMessage("Akun ini bukan admin. Masuk dengan akun yang memiliki peran admin.");
+        return;
+      }
+      const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+      window.location.assign(target);
+    } catch (error) {
+      setErrorMessage(error instanceof InvalidCredentialsError ? error.message : "Gagal masuk. Silakan coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const fillDemo = (account: typeof DEMO_ADMIN) => {
+    if (!account) return;
+    setEmail(account.email);
+    setPassword(account.password);
+    setErrorMessage(null);
   };
 
   return (
@@ -58,32 +80,69 @@ export function LoginView() {
           </div>
 
           <div data-animate className="text-center">
-            <h1 className="text-2xl font-semibold text-slate-800">Hai, selamat datang kembali</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Masuk untuk mulai rapat dan berkolaborasi bersama tim.</p>
+            <h1 className="text-2xl font-semibold text-slate-800">
+              {isAdminLogin ? "Masuk sebagai admin" : "Hai, selamat datang kembali"}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {isAdminLogin
+                ? "Menu Admin hanya bisa dibuka oleh pengguna dengan peran admin."
+                : "Masuk untuk mulai rapat dan berkolaborasi bersama tim."}
+            </p>
           </div>
 
-          {errorCode && (
-            <p data-animate role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">
-              {ERROR_MESSAGES[errorCode] ?? DEFAULT_ERROR}
+          {isAdminLogin && (
+            <p data-animate className="flex items-start gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
+              <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+              Kamu akan kembali ke halaman sebelumnya setelah berhasil masuk.
             </p>
           )}
 
-          <form data-animate onSubmit={handleDevSubmit} className="flex flex-col gap-3">
+          {errorMessage && (
+            <p data-animate role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">
+              {errorMessage}
+            </p>
+          )}
+
+          <form data-animate onSubmit={handleSubmit} className="flex flex-col gap-3">
             <Input
-              aria-label="Nama"
-              placeholder="Nama kamu"
-              value={devName}
-              onChange={(event) => setDevName(event.target.value)}
+              type="email"
+              aria-label="Email"
+              placeholder="Email kantor"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               className="h-11"
               required
             />
-            <Button type="submit" size="lg" className="h-11 w-full rounded-xl">
-              Masuk
+            <Input
+              type="password"
+              aria-label="Kata sandi"
+              placeholder="Kata sandi"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="h-11"
+              required
+            />
+            <Button type="submit" size="lg" disabled={isSubmitting} className="h-11 w-full rounded-xl">
+              {isSubmitting ? "Memeriksa..." : "Masuk"}
             </Button>
           </form>
 
+          <div data-animate className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 px-4 py-3 text-xs text-muted-foreground">
+            <p className="font-medium text-slate-700">Akun demo (prototipe)</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="xs" className="rounded-full" onClick={() => fillDemo(DEMO_ADMIN)}>
+                Isi akun admin
+              </Button>
+              <Button type="button" variant="outline" size="xs" className="rounded-full" onClick={() => fillDemo(DEMO_MEMBER)}>
+                Isi akun anggota
+              </Button>
+            </div>
+          </div>
+
           <p data-animate className="border-t pt-5 text-center text-xs text-muted-foreground">
-            Versi prototipe: cukup isi nama untuk mencoba alur rapat. Data hanya tersimpan di browser ini.
+            Versi prototipe: kredensial berupa data dummy dan sesi hanya tersimpan di browser ini.
           </p>
         </section>
       </PageTransition>

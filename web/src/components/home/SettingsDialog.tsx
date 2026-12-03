@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { usePersistentUserChoices } from "@livekit/components-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
 import {
@@ -10,18 +11,23 @@ import {
   Volume2 as volumeUpLight,
   type LucideIcon,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isMediaSupported, useAudioLevel, useDeviceList, useMediaStream } from "@/hooks/useMediaPreview";
 import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { useCurrentUser } from "@/hooks/useVmeet";
+import { listAdmins } from "@/lib/dummyUsers";
 import { cn } from "@/lib/utils";
 
-type SettingsTab = "audio" | "video";
+type SettingsTab = "audio" | "video" | "admin";
 
 const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: "audio", label: "Audio", icon: voiceLight },
   { id: "video", label: "Video", icon: videoLight },
+  { id: "admin", label: "Admin", icon: settingLight },
 ];
 
 /// Dialog Setelan bergaya Google Meet: navigasi kiri, isi kanan. Pilihan mikrofon & kamera disimpan
@@ -29,6 +35,20 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
 export function SettingsDialog() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("audio");
   const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { data: currentUser } = useCurrentUser();
+  const isAdmin = currentUser?.role === "admin";
+
+  const handleSelectTab = (tab: SettingsTab) => {
+    // Menu Admin: pengguna non-admin diarahkan untuk masuk sebagai admin dulu, lalu kembali ke halaman ini.
+    if (tab === "admin" && !isAdmin) {
+      setIsOpen(false);
+      router.push(`/login?admin=1&returnTo=${encodeURIComponent(pathname)}`);
+      return;
+    }
+    setActiveTab(tab);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -45,7 +65,7 @@ export function SettingsDialog() {
                 key={tab.id}
                 type="button"
                 aria-current={activeTab === tab.id ? "page" : undefined}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleSelectTab(tab.id)}
                 className={cn(
                   "flex cursor-pointer items-center gap-4 rounded-r-full py-3 pl-6 text-left text-sm transition-colors hover:bg-muted",
                   activeTab === tab.id && "bg-primary/10 font-medium text-primary hover:bg-primary/10",
@@ -59,11 +79,44 @@ export function SettingsDialog() {
 
           {/* key: membuka ulang perangkat saat ganti tab, sehingga kamera mati ketika tab Audio dibuka */}
           <div key={activeTab} className="vmeet-text-swap overflow-y-auto px-8 pt-16 pb-8">
-            {activeTab === "audio" ? <AudioSettings /> : <VideoSettings />}
+            {activeTab === "audio" ? <AudioSettings /> : activeTab === "video" ? <VideoSettings /> : <AdminSettings currentUserId={currentUser?.id} />}
           </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/// Tab Admin: daftar pengguna yang memiliki peran admin. Hanya dapat dibuka oleh admin.
+function AdminSettings({ currentUserId }: { currentUserId?: string }) {
+  const admins = listAdmins();
+  return (
+    <section className="flex flex-col gap-4">
+      <div>
+        <h3 className="text-sm font-medium text-primary">Pengguna dengan peran admin</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Admin dapat memulai dan mengakhiri polling, berbagi catatan, pilih peserta acak, dan papan tulis di ruang rapat.
+        </p>
+      </div>
+      <ul className="flex flex-col divide-y rounded-2xl border">
+        {admins.map((admin) => (
+          <li key={admin.id} className="flex items-center gap-3 px-4 py-3">
+            <UserAvatar name={admin.name} picture={null} className="size-10 shrink-0" fallbackClassName="text-sm" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">
+                {admin.name}
+                {admin.id === currentUserId && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Kamu)</span>}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
+            </div>
+            <Badge variant="secondary" className="shrink-0 rounded-full bg-sky-100 text-[0.65rem] text-primary">
+              Admin
+            </Badge>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">Total {admins.length} admin.</p>
+    </section>
   );
 }
 

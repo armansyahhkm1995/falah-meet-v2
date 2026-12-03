@@ -1,23 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useDataChannel, useLocalParticipant } from "@livekit/components-react";
+import { useEffect, useRef, useState } from "react";
 import type { SketchElement } from "@/components/ui/excalidraw/sketch";
+import { useRoomBus } from "@/hooks/useRoomBus";
+import type { RoomIdentity } from "@/hooks/useRoomIdentity";
+import { sanitizeNotesHtml } from "@/lib/notes";
 
-const POLL_TOPIC = "vmeet-poll";
-const QA_TOPIC = "vmeet-qa";
-const WHITEBOARD_TOPIC = "vmeet-whiteboard";
+// Aturan peran: admin memulai/mengakhiri polling, catatan, pilih peserta acak, dan papan tulis.
+// Peserta lain menjawab polling dan ikut menggambar di papan tulis. Pesan dikirim lewat useRoomBus.
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-const parsePayload = <T,>(payload: Uint8Array): T | null => {
-  try {
-    return JSON.parse(decoder.decode(payload)) as T;
-  } catch {
-    return null;
-  }
-};
+// ---------------------------------------------------------------- Polling
 
 export type PollOption = {
   id: string;
@@ -37,13 +29,18 @@ export type PollItem = {
 type PollMessage =
   | { type: "create"; poll: PollItem }
   | { type: "vote"; pollId: string; optionId: string; voterId: string }
-  | { type: "close"; pollId: string };
+  | { type: "close"; pollId: string }
+  | { type: "sync-request" }
+  | { type: "snapshot"; polls: PollItem[] };
 
-/// Hook polling real-time melalui LiveKit data channel.
-export function useMeetingPolls() {
-  const { localParticipant } = useLocalParticipant();
+export function useMeetingPolls(roomCode: string, identity: RoomIdentity) {
   const [polls, setPolls] = useState<PollItem[]>([]);
+  const pollsRef = useRef(polls);
   const counterRef = useRef(0);
+
+  useEffect(() => {
+    pollsRef.current = polls;
+  }, [polls]);
 
   const applyMessage = (msg: PollMessage) => {
     if (msg.type === "create") {
@@ -69,151 +66,236 @@ export function useMeetingPolls() {
     }
     if (msg.type === "close") {
       setPolls((current) => current.map((poll) => (poll.id === msg.pollId ? { ...poll, isClosed: true } : poll)));
+      return;
+    }
+    if (msg.type === "snapshot") {
+      // Peserta yang baru masuk menerima riwayat polling dari peserta yang sudah ada.
+      setPolls((current) => (current.length === 0 ? msg.polls : current));
     }
   };
 
-  const { send } = useDataChannel(POLL_TOPIC, (message) => {
-    const parsed = parsePayload<PollMessage>(message.payload);
-    if (parsed) applyMessage(parsed);
-  });
+  const post = useRoomBus<PollMessage>(
+    roomCode,
+    "polls",
+    (message, reply) => {
+      if (message.type === "sync-request") {
+        if (pollsRef.current.length > 0) reply({ type: "snapshot", polls: pollsRef.current });
+        return;
+      }
+      applyMessage(message);
+    },
+    { onOpen: (send) => send({ type: "sync-request" }) },
+  );
 
   const broadcast = (msg: PollMessage) => {
     applyMessage(msg);
-    void send(encoder.encode(JSON.stringify(msg)), { reliable: true, topic: POLL_TOPIC });
+    post(msg);
   };
 
   const createPoll = (question: string, optionTexts: string[]) => {
+    if (!identity.isAdmin) return;
     counterRef.current += 1;
     const pollId = `poll-${Date.now()}-${counterRef.current}`;
-    const poll: PollItem = {
-      id: pollId,
-      question: question.trim(),
-      options: optionTexts.map((text, index) => ({
-        id: `${pollId}-opt-${index}`,
-        text: text.trim(),
-        voterIds: [],
-      })),
-      createdById: localParticipant.identity,
-      createdByName: localParticipant.name || "Peserta",
-      isClosed: false,
-    };
-    broadcast({ type: "create", poll });
-  };
-
-  const votePoll = (pollId: string, optionId: string) => {
-    broadcast({ type: "vote", pollId, optionId, voterId: localParticipant.identity });
-  };
-
-  const closePoll = (pollId: string) => {
-    broadcast({ type: "close", pollId });
-  };
-
-  return { polls, localIdentity: localParticipant.identity, createPoll, votePoll, closePoll };
-}
-
-export type QuestionItem = {
-  id: string;
-  text: string;
-  authorId: string;
-  authorName: string;
-  upvoterIds: string[];
-  isAnswered: boolean;
-  createdAt: number;
-};
-
-type QAMessage =
-  | { type: "ask"; question: QuestionItem }
-  | { type: "upvote"; questionId: string; voterId: string }
-  | { type: "toggle-answered"; questionId: string };
-
-/// Hook Tanya Jawab (Q&A) real-time melalui LiveKit data channel.
-export function useMeetingQA() {
-  const { localParticipant } = useLocalParticipant();
-  const [questions, setQuestions] = useState<QuestionItem[]>([]);
-  const counterRef = useRef(0);
-
-  const applyMessage = (msg: QAMessage) => {
-    if (msg.type === "ask") {
-      setQuestions((current) => (current.some((q) => q.id === msg.question.id) ? current : [msg.question, ...current]));
-      return;
-    }
-    if (msg.type === "upvote") {
-      setQuestions((current) =>
-        current.map((q) => {
-          if (q.id !== msg.questionId) return q;
-          const hasVoted = q.upvoterIds.includes(msg.voterId);
-          return {
-            ...q,
-            upvoterIds: hasVoted ? q.upvoterIds.filter((id) => id !== msg.voterId) : [...q.upvoterIds, msg.voterId],
-          };
-        }),
-      );
-      return;
-    }
-    if (msg.type === "toggle-answered") {
-      setQuestions((current) =>
-        current.map((q) => (q.id === msg.questionId ? { ...q, isAnswered: !q.isAnswered } : q)),
-      );
-    }
-  };
-
-  const { send } = useDataChannel(QA_TOPIC, (message) => {
-    const parsed = parsePayload<QAMessage>(message.payload);
-    if (parsed) applyMessage(parsed);
-  });
-
-  const broadcast = (msg: QAMessage) => {
-    applyMessage(msg);
-    void send(encoder.encode(JSON.stringify(msg)), { reliable: true, topic: QA_TOPIC });
-  };
-
-  const askQuestion = (text: string) => {
-    counterRef.current += 1;
-    const question: QuestionItem = {
-      id: `qa-${Date.now()}-${counterRef.current}`,
-      text: text.trim(),
-      authorId: localParticipant.identity,
-      authorName: localParticipant.name || "Peserta",
-      upvoterIds: [],
-      isAnswered: false,
-      createdAt: Date.now(),
-    };
-    broadcast({ type: "ask", question });
-  };
-
-  const toggleUpvote = (questionId: string) => {
-    broadcast({ type: "upvote", questionId, voterId: localParticipant.identity });
-  };
-
-  const toggleAnswered = (questionId: string) => {
-    broadcast({ type: "toggle-answered", questionId });
-  };
-
-  return { questions, localIdentity: localParticipant.identity, askQuestion, toggleUpvote, toggleAnswered };
-}
-
-type WhiteboardMessage = { type: "sync"; elements: SketchElement[] };
-
-/// Hook sinkronisasi Papan Tulis (Fitcomp Excalidraw) real-time lewat LiveKit data channel.
-export function useMeetingWhiteboard() {
-  const [elements, setElements] = useState<SketchElement[]>([]);
-  const [remoteRevision, setRemoteRevision] = useState(0);
-
-  const { send } = useDataChannel(WHITEBOARD_TOPIC, (message) => {
-    const parsed = parsePayload<WhiteboardMessage>(message.payload);
-    if (parsed?.type === "sync" && Array.isArray(parsed.elements)) {
-      setElements(parsed.elements);
-      setRemoteRevision((current) => current + 1);
-    }
-  });
-
-  const syncElements = (nextElements: SketchElement[]) => {
-    setElements(nextElements);
-    void send(encoder.encode(JSON.stringify({ type: "sync", elements: nextElements })), {
-      reliable: true,
-      topic: WHITEBOARD_TOPIC,
+    broadcast({
+      type: "create",
+      poll: {
+        id: pollId,
+        question: question.trim(),
+        options: optionTexts.map((text, index) => ({ id: `${pollId}-opt-${index}`, text: text.trim(), voterIds: [] })),
+        createdById: identity.id,
+        createdByName: identity.name,
+        isClosed: false,
+      },
     });
   };
 
-  return { elements, remoteRevision, syncElements };
+  const votePoll = (pollId: string, optionId: string) => {
+    broadcast({ type: "vote", pollId, optionId, voterId: identity.id });
+  };
+
+  const closePoll = (pollId: string) => {
+    if (!identity.isAdmin) return;
+    broadcast({ type: "close", pollId });
+  };
+
+  return { polls, createPoll, votePoll, closePoll };
+}
+
+// ---------------------------------------------------------------- Berbagi catatan
+
+type NotesMessage = { type: "set"; html: string } | { type: "sync-request" } | { type: "snapshot"; html: string };
+
+/// Catatan bersama: admin menulis, peserta lain melihat langsung (hanya-baca) dan bisa mengunduhnya.
+export function useMeetingNotes(roomCode: string, identity: RoomIdentity) {
+  const [html, setHtml] = useState("");
+  const htmlRef = useRef(html);
+
+  useEffect(() => {
+    htmlRef.current = html;
+  }, [html]);
+
+  const post = useRoomBus<NotesMessage>(
+    roomCode,
+    "notes",
+    (message, reply) => {
+      if (message.type === "sync-request") {
+        if (htmlRef.current) reply({ type: "snapshot", html: htmlRef.current });
+        return;
+      }
+      if (message.type === "set") setHtml(sanitizeNotesHtml(message.html));
+      else setHtml((current) => current || sanitizeNotesHtml(message.html));
+    },
+    { onOpen: (send) => send({ type: "sync-request" }) },
+  );
+
+  const updateNotes = (nextHtml: string) => {
+    if (!identity.isAdmin) return;
+    setHtml(nextHtml);
+    post({ type: "set", html: nextHtml });
+  };
+
+  return { notesHtml: html, updateNotes };
+}
+
+// ---------------------------------------------------------------- Pilih peserta acak
+
+export type PickMember = { id: string; name: string };
+
+export type PickState = {
+  id: string;
+  candidates: PickMember[];
+  winner: PickMember;
+  startedByName: string;
+};
+
+type PickMessage = { type: "start"; pick: PickState } | { type: "close" };
+
+/// Peserta contoh agar fitur bisa dicoba sendirian. Tim BE: ganti dengan daftar peserta LiveKit.
+const DEMO_PARTICIPANTS: PickMember[] = [
+  { id: "demo-1", name: "Dewi Lestari" },
+  { id: "demo-2", name: "Fajar Nugroho" },
+  { id: "demo-3", name: "Sinta Maharani" },
+];
+
+/// Admin memulai pemilihan; hasil (siapa yang terpilih) dikirim ke semua peserta sehingga semua
+/// layar menampilkan animasi dan pemenang yang sama.
+export function useRandomPicker(roomCode: string, identity: RoomIdentity, members: PickMember[]) {
+  const [pick, setPick] = useState<PickState | null>(null);
+  const counterRef = useRef(0);
+
+  const post = useRoomBus<PickMessage>(roomCode, "picker", (message) => {
+    setPick(message.type === "start" ? message.pick : null);
+  });
+
+  const startPick = () => {
+    if (!identity.isAdmin) return;
+    const others = members.filter((member) => member.id !== identity.id);
+    const candidates = [...others, ...DEMO_PARTICIPANTS];
+    const winner = candidates[Math.floor(Math.random() * candidates.length)];
+    counterRef.current += 1;
+    const next: PickState = {
+      id: `pick-${Date.now()}-${counterRef.current}`,
+      candidates,
+      winner,
+      startedByName: identity.name,
+    };
+    setPick(next);
+    post({ type: "start", pick: next });
+  };
+
+  const closePick = () => {
+    if (!identity.isAdmin) return;
+    setPick(null);
+    post({ type: "close" });
+  };
+
+  return { pick, startPick, closePick };
+}
+
+// ---------------------------------------------------------------- Kehadiran (daftar peserta)
+
+type PresenceMessage = { type: "hello" | "here"; member: PickMember } | { type: "bye"; id: string };
+
+/// Peserta lain yang terdeteksi di ruang yang sama (tab lain di browser ini), tanpa diri sendiri.
+export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
+  const [others, setOthers] = useState<PickMember[]>([]);
+  const self: PickMember = { id: identity.id, name: identity.name };
+
+  useRoomBus<PresenceMessage>(
+    roomCode,
+    "presence",
+    (message, reply) => {
+      if (message.type === "bye") {
+        setOthers((current) => current.filter((member) => member.id !== message.id));
+        return;
+      }
+      setOthers((current) => (current.some((member) => member.id === message.member.id) ? current : [...current, message.member]));
+      if (message.type === "hello") reply({ type: "here", member: self });
+    },
+    {
+      onOpen: (send) => send({ type: "hello", member: self }),
+      onClose: (send) => send({ type: "bye", id: self.id }),
+    },
+  );
+
+  return others;
+}
+
+// ---------------------------------------------------------------- Papan tulis
+
+type WhiteboardMessage =
+  | { type: "sync"; elements: SketchElement[] }
+  | { type: "open"; isOpen: boolean }
+  | { type: "sync-request" }
+  | { type: "snapshot"; isOpen: boolean; elements: SketchElement[] };
+
+/// Papan tulis bersama. Admin membuka/menutup; semua peserta ikut menggambar selama terbuka.
+export function useMeetingWhiteboard(roomCode: string, identity: RoomIdentity) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [elements, setElements] = useState<SketchElement[]>([]);
+  const [remoteRevision, setRemoteRevision] = useState(0);
+  const stateRef = useRef({ isOpen, elements });
+
+  useEffect(() => {
+    stateRef.current = { isOpen, elements };
+  }, [isOpen, elements]);
+
+  const post = useRoomBus<WhiteboardMessage>(
+    roomCode,
+    "whiteboard",
+    (message, reply) => {
+      if (message.type === "sync-request") {
+        if (stateRef.current.isOpen) reply({ type: "snapshot", ...stateRef.current });
+        return;
+      }
+      if (message.type === "open") {
+        setIsOpen(message.isOpen);
+        return;
+      }
+      if (message.type === "snapshot") {
+        setIsOpen(message.isOpen);
+        setElements(message.elements);
+        setRemoteRevision((current) => current + 1);
+        return;
+      }
+      if (Array.isArray(message.elements)) {
+        setElements(message.elements);
+        setRemoteRevision((current) => current + 1);
+      }
+    },
+    { onOpen: (send) => send({ type: "sync-request" }) },
+  );
+
+  const setBoardOpen = (nextOpen: boolean) => {
+    if (!identity.isAdmin) return;
+    setIsOpen(nextOpen);
+    post({ type: "open", isOpen: nextOpen });
+  };
+
+  const syncElements = (nextElements: SketchElement[]) => {
+    setElements(nextElements);
+    post({ type: "sync", elements: nextElements });
+  };
+
+  return { isOpen, elements, remoteRevision, setBoardOpen, syncElements };
 }
