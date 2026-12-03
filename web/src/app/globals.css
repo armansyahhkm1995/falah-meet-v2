@@ -177,6 +177,16 @@
   --lk-drop-shadow: rgb(31 122 224 / 0.18) 0 6px 20px;
   color: var(--lk-fg);
 }
+/* Kamera harus memenuhi kartu di layar tegak (HP/tablet); di layar mendatar tetap utuh agar wajah tidak terpotong. */
+.vmeet-room .lk-participant-media-video[data-lk-source="camera"] {
+  background-color: transparent;
+}
+@media (orientation: portrait) {
+  .vmeet-room .lk-participant-media-video[data-lk-source="camera"] {
+    object-fit: cover;
+  }
+}
+
 .vmeet-room[data-lk-theme] .lk-join-button,
 :root .vmeet-prejoin .lk-join-button {
   background-image: var(--falah-gradient);

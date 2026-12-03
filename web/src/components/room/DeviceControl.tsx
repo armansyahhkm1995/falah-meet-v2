@@ -24,7 +24,7 @@ export function DeviceControl({ source }: { source: DeviceSource }) {
     : `${isEnabled ? "Matikan" : "Nyalakan"} ${copy.name}`;
 
   return (
-    <div className={cn("flex items-center rounded-full transition-colors md:p-0.5", isEnabled ? "md:bg-sky-50" : "md:bg-red-50")}>
+    <div className={cn("flex shrink-0 items-center rounded-full transition-colors md:p-0.5", isEnabled ? "md:bg-sky-50" : "md:bg-red-50")}>
       <ControlButton
         label={label}
         tone={isEnabled ? "neutral" : "muted"}

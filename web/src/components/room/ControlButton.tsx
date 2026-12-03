@@ -27,7 +27,7 @@ export function ControlButton({ label, tone = "neutral", className, ...buttonPro
             variant="outline"
             aria-label={label}
             className={cn(
-              "size-9 rounded-full transition-colors md:size-11 [&_svg:not([class*='size-'])]:size-[1.15rem]",
+              "size-12 shrink-0 rounded-full transition-colors max-[359px]:size-11 md:size-11 [&_svg:not([class*='size-'])]:size-[1.35rem] md:[&_svg:not([class*='size-'])]:size-[1.15rem]",
               TONE_CLASSES[tone],
               className,
             )}

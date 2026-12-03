@@ -32,6 +32,7 @@ import {
   Zap,
   ImageDown,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -641,6 +642,7 @@ export function Sketch({
   const [zoom, setZoom] = React.useState(1);
   const touched = React.useRef(false);
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [isStyleOpen, setIsStyleOpen] = React.useState(false);
   const [overlay, setOverlay] = React.useState<"palette" | "find" | "help" | null>(null);
   const [paletteQuery, setPaletteQuery] = React.useState("");
   const [findQuery, setFindQuery] = React.useState("");
@@ -1092,7 +1094,7 @@ export function Sketch({
       tabIndex={0}
       onKeyDown={onKeyDown}
       data-slot="sketch"
-      className={cn("relative h-[560px] w-full overflow-hidden rounded-xl border border-sky-100 outline-none", dark && "dark", className)}
+      className={cn("@container relative h-[560px] w-full overflow-hidden rounded-xl border border-sky-100 outline-none", dark && "dark", className)}
       style={{ backgroundColor: canvasBg }}
     >
       <svg
@@ -1196,15 +1198,31 @@ export function Sketch({
       </div>
 
       {/* Properties panel */}
-      {panel && !isMenuOpen && <SketchPanel className="absolute top-[68px] left-3 z-10" kind={panel} style={panelStyle} onChange={changeStyle} onLayer={layer} />}
+      {/* Papan sempit (HP): panel gaya menutupi kanvas, jadi disembunyikan di balik tombol. */}
+      {panel && !isMenuOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Gaya goresan"
+            aria-expanded={isStyleOpen}
+            onClick={() => setIsStyleOpen((current) => !current)}
+            className="absolute top-[68px] left-3 z-10 flex size-11 cursor-pointer items-center justify-center rounded-2xl border border-sky-100 bg-white text-primary shadow-md @2xl:hidden [&_svg]:size-5"
+          >
+            <SlidersHorizontal />
+          </button>
+          <div className={cn("absolute top-[120px] left-3 z-10 max-h-[calc(100%-11rem)] overflow-y-auto rounded-2xl @2xl:top-[68px] @2xl:max-h-[calc(100%-5rem)]", !isStyleOpen && "hidden @2xl:block")}>
+            <SketchPanel kind={panel} style={panelStyle} onChange={changeStyle} onLayer={layer} />
+          </div>
+        </>
+      )}
 
       {/* Toolbar */}
-      <div className="absolute top-3 left-1/2 z-10 max-w-[calc(100%-8rem)] -translate-x-1/2">
+      <div className="absolute top-3 right-3 left-[4.5rem] z-10 flex justify-center @2xl:right-auto @2xl:left-1/2 @2xl:max-w-[calc(100%-8rem)] @2xl:-translate-x-1/2">
         <SketchToolbar tool={tool} onToolChange={chooseTool} locked={locked} onLockedChange={setLocked} />
       </div>
 
       {elements.length === 0 && !editing && (
-        <div className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 text-center text-xs text-slate-400">
+        <div className="pointer-events-none absolute inset-x-16 top-20 text-center text-xs text-slate-400">
           Pilih alat dan mulai menggambar di papan tulis
         </div>
       )}

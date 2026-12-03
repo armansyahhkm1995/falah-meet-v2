@@ -146,6 +146,21 @@ export function PreJoinPreview({
           value={audioDeviceId}
           onChange={onSelectAudioDevice}
         />
+        {!canChooseAudioOutput() && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void playTestSound(undefined)}
+            title="Browser HP tidak bisa memilih speaker. Suara keluar lewat speaker, headset, atau Bluetooth yang sedang aktif."
+            className="h-9 min-w-0 justify-between gap-1.5 rounded-full border-sky-200 bg-white/90 px-3 text-xs font-normal text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Volume2 aria-hidden className="size-4 shrink-0 text-primary" />
+              <span className="truncate">Speaker perangkat</span>
+            </span>
+            <span className="shrink-0 font-medium text-primary">Tes</span>
+          </Button>
+        )}
         {canChooseAudioOutput() && (
           <DevicePillSelect
             label="Speaker"

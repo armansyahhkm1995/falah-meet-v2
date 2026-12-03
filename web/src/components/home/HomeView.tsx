@@ -83,7 +83,7 @@ export function HomeView() {
                 <Keyboard aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   aria-label="Kode atau link rapat"
-                  placeholder="Masukkan kode atau link"
+                  placeholder="Kode atau link"
                   value={roomInput}
                   onChange={(event) => setRoomInput(event.target.value)}
                   className="h-11 w-full rounded-full bg-white/90 pr-4 pl-10 sm:w-56 xl:w-64"

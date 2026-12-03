@@ -12,7 +12,7 @@ export function SettingsPanel({ roomCode }: { roomCode: string }) {
 
   return (
     <div className="flex flex-col gap-6 overflow-y-auto px-5 py-4">
-      <div className="md:hidden">
+      <div className="xl:hidden">
         <RoomCodeField roomCode={roomCode} />
       </div>
 
