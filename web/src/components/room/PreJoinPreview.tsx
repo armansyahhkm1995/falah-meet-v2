@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Video, VideoOff, Volume2 } from "lucide-react";
+import { AlertCircle, ChevronDown, Mic, MicOff, Video, VideoOff, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DevicePicker } from "@/components/ui/device-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { isMediaSupported, useDeviceList, useMediaStream } from "@/hooks/useMediaPreview";
+import { isMediaSupported, requestMediaPermission, useDeviceAvailability, useMediaStream } from "@/hooks/useMediaPreview";
 import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
 import { cn } from "@/lib/utils";
 
@@ -39,10 +39,25 @@ export function PreJoinPreview({
 }: PreJoinPreviewProps) {
   const [speakerId, setSpeakerId] = useState(() => getSavedAudioOutput() ?? "");
   const [hasStreamError, setHasStreamError] = useState(false);
+  const [permissionVersion, setPermissionVersion] = useState(0);
 
-  const microphones = useDeviceList("audioinput", isAudioEnabled);
-  const speakers = useDeviceList("audiooutput", isAudioEnabled);
-  const cameras = useDeviceList("videoinput", isVideoEnabled);
+  const micState = useDeviceAvailability("audioinput", `${isAudioEnabled}-${permissionVersion}`);
+  const speakerState = useDeviceAvailability("audiooutput", `${isAudioEnabled}-${permissionVersion}`);
+  const cameraState = useDeviceAvailability("videoinput", `${isVideoEnabled}-${permissionVersion}`);
+
+  // iPhone dan sebagian besar HP tidak mengizinkan web memilih speaker: itu bukan gangguan, jadi jangan diperingatkan.
+  const isSpeakerFollowingDevice =
+    isMediaSupported() &&
+    (!canChooseAudioOutput() || (speakerState.devices.length === 0 && !speakerState.needsPermission && !speakerState.isDenied));
+
+  const handleRequestPermission = async (kind: MediaDeviceKind) => {
+    const granted = await requestMediaPermission(kind);
+    if (granted) {
+      setPermissionVersion((v) => v + 1);
+      return;
+    }
+    onDeviceBlocked();
+  };
 
   const handleSpeakerChange = (deviceId: string) => {
     setSpeakerId(deviceId);
@@ -62,20 +77,23 @@ export function PreJoinPreview({
         {isVideoActive ? (
           <ActiveCameraFeed deviceId={videoDeviceId || undefined} onBlocked={handleBlocked} />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center gap-2 px-4 pb-14 text-center md:gap-3 md:pb-0">
+          <div className="flex size-full flex-col items-center justify-center gap-3 px-4 pb-14 text-center md:pb-0">
             <UserAvatar
               name={userName}
               picture={userPicture}
-              className="size-14 shadow-(--falah-shadow) md:size-20"
-              fallbackClassName="text-xl md:text-2xl"
+              className="size-20 shadow-(--falah-shadow)"
+              fallbackClassName="text-2xl"
             />
-            <p className="text-sm font-medium text-slate-600">Kamera dimatikan</p>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-sm font-medium text-slate-600 shadow-xs">
+              <VideoOff aria-hidden className="size-4" />
+              Kamera dimatikan
+            </p>
           </div>
         )}
 
         <span
           className={cn(
-            "absolute top-3 left-3 rounded-full md:top-4 md:left-4 px-3 py-1 text-xs font-medium backdrop-blur",
+            "absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium backdrop-blur",
             isVideoActive ? "bg-slate-900/45 text-white" : "bg-white/90 text-slate-700 shadow-xs",
           )}
         >
@@ -89,7 +107,7 @@ export function PreJoinPreview({
           aria-label="Tes speaker"
           onClick={() => void playTestSound(speakerId || undefined)}
           className={cn(
-            "absolute top-3 right-3 rounded-full backdrop-blur md:top-4 md:right-4",
+            "absolute top-4 right-4 rounded-full backdrop-blur",
             isVideoActive
               ? "bg-slate-900/45 text-white hover:bg-slate-900/65 hover:text-white"
               : "bg-white/90 text-slate-700 shadow-xs hover:bg-white",
@@ -98,7 +116,7 @@ export function PreJoinPreview({
           <Volume2 className="size-4" />
         </Button>
 
-        <div className="absolute bottom-3 left-1/2 flex md:bottom-4 -translate-x-1/2 items-center gap-3">
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-3">
           <Button
             type="button"
             variant="ghost"
@@ -137,22 +155,25 @@ export function PreJoinPreview({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <DevicePillSelect
           label="Mikrofon"
-          fallbackLabel="Mikrofon bawaan"
+          unavailableLabel="Mikrofon tidak tersedia"
           icon={<Mic className="size-4 shrink-0 text-primary" />}
-          devices={microphones}
+          devices={micState.devices}
+          needsPermission={micState.needsPermission}
+          isDenied={micState.isDenied}
+          onRequestPermission={() => void handleRequestPermission("audioinput")}
           value={audioDeviceId}
           onChange={onSelectAudioDevice}
         />
-        {!canChooseAudioOutput() && (
+        {isSpeakerFollowingDevice ? (
           <Button
             type="button"
             variant="outline"
             onClick={() => void playTestSound(undefined)}
             title="Browser HP tidak bisa memilih speaker. Suara keluar lewat speaker, headset, atau Bluetooth yang sedang aktif."
-            className="h-9 min-w-0 justify-between gap-1.5 rounded-full border-sky-200 bg-white/90 px-3 text-xs font-normal text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
+            className="h-9 w-full min-w-0 justify-between gap-1.5 rounded-full border-sky-200 bg-white/90 px-3 text-xs font-normal text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <Volume2 aria-hidden className="size-4 shrink-0 text-primary" />
@@ -160,22 +181,27 @@ export function PreJoinPreview({
             </span>
             <span className="shrink-0 font-medium text-primary">Tes</span>
           </Button>
-        )}
-        {canChooseAudioOutput() && (
+        ) : (
           <DevicePillSelect
             label="Speaker"
-            fallbackLabel="Speaker bawaan"
+            unavailableLabel="Speaker tidak tersedia"
             icon={<Volume2 className="size-4 shrink-0 text-primary" />}
-            devices={speakers}
+            devices={speakerState.devices}
+            needsPermission={speakerState.needsPermission}
+            isDenied={speakerState.isDenied}
+            onRequestPermission={() => void handleRequestPermission("audiooutput")}
             value={speakerId}
             onChange={handleSpeakerChange}
           />
         )}
         <DevicePillSelect
           label="Kamera"
-          fallbackLabel="Kamera bawaan"
+          unavailableLabel="Kamera tidak tersedia"
           icon={<Video className="size-4 shrink-0 text-primary" />}
-          devices={cameras}
+          devices={cameraState.devices}
+          needsPermission={cameraState.needsPermission}
+          isDenied={cameraState.isDenied}
+          onRequestPermission={() => void handleRequestPermission("videoinput")}
           value={videoDeviceId}
           onChange={onSelectVideoDevice}
         />
@@ -201,41 +227,79 @@ function ActiveCameraFeed({ deviceId, onBlocked }: { deviceId: string | undefine
 
 type DevicePillSelectProps = {
   label: string;
-  fallbackLabel: string;
+  unavailableLabel: string;
   icon: React.ReactNode;
   devices: MediaDeviceInfo[];
+  needsPermission?: boolean;
+  isDenied?: boolean;
+  onRequestPermission?: () => void;
   value: string;
   onChange: (deviceId: string) => void;
 };
 
-function DevicePillSelect({ label, fallbackLabel, icon, devices, value, onChange }: DevicePillSelectProps) {
+function DevicePillSelect({
+  label,
+  unavailableLabel,
+  icon,
+  devices,
+  needsPermission = false,
+  isDenied = false,
+  onRequestPermission,
+  value,
+  onChange,
+}: DevicePillSelectProps) {
   if (devices.length === 0) {
+    if (needsPermission && onRequestPermission) {
+      return (
+        <button
+          type="button"
+          onClick={onRequestPermission}
+          title={`Klik untuk mengizinkan akses ${label.toLowerCase()}`}
+          className="inline-flex h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-full border border-sky-200 bg-white/90 px-3 text-xs text-slate-700 shadow-xs transition-colors hover:bg-white sm:text-[13px]"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            {icon}
+            <span className="truncate">Izinkan {label.toLowerCase()}</span>
+          </span>
+          <ChevronDown aria-hidden className="size-3.5 shrink-0 opacity-40" />
+        </button>
+      );
+    }
+
+    const mediaSupported = isMediaSupported();
+    const displayLabel = !mediaSupported
+      ? `${label} butuh HTTPS`
+      : isDenied
+        ? `${label} diblokir`
+        : unavailableLabel;
+    const reason = !mediaSupported
+      ? `Browser memblokir deteksi perangkat di HTTP non-localhost; gunakan HTTPS atau localhost`
+      : isDenied
+        ? `Izin ${label.toLowerCase()} diblokir di pengaturan situs browser. Klik ikon pengaturan di address bar untuk mengizinkan.`
+        : `${label} tidak ditemukan di perangkat ini`;
     return (
-      <span className="inline-flex h-9 items-center gap-2 rounded-full border border-sky-200 bg-white/90 px-3.5 text-sm text-slate-600 shadow-xs">
-        {icon}
-        <span className="max-w-36 truncate">{fallbackLabel}</span>
+      <span
+        role="status"
+        title={reason}
+        className="inline-flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 text-xs text-amber-800 shadow-xs sm:text-[13px]"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <AlertCircle aria-hidden className="size-3.5 shrink-0 text-amber-600" />
+          <span className="truncate">{displayLabel}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-3.5 shrink-0 opacity-40" />
       </span>
     );
   }
 
-  const selectedId = devices.some((device) => device.deviceId === value) ? value : devices[0].deviceId;
-
   return (
-    <Select value={selectedId} onValueChange={(deviceId) => deviceId && onChange(deviceId)}>
-      <SelectTrigger
-        aria-label={label}
-        className="h-9 w-auto max-w-52 gap-2 rounded-full border-sky-200 bg-white/90 px-3.5 text-sm text-slate-700 shadow-xs hover:bg-white"
-      >
-        {icon}
-        <SelectValue className="truncate" />
-      </SelectTrigger>
-      <SelectContent>
-        {devices.map((device, index) => (
-          <SelectItem key={device.deviceId} value={device.deviceId}>
-            {device.label || `${label} ${index + 1}`}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <DevicePicker
+      label={label}
+      devices={devices}
+      value={value}
+      onChange={onChange}
+      icon={icon}
+      triggerClassName="h-9 rounded-full border-sky-200 bg-white/90 px-3 text-xs text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
+    />
   );
 }

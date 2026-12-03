@@ -62,7 +62,7 @@ export function HomeView() {
       </header>
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-12 px-4 pt-4 pb-16 sm:px-8 lg:grid-cols-2 lg:gap-10">
-        <section data-animate className="mx-auto max-w-xl lg:mx-0">
+        <section data-animate className="mx-auto max-w-xl text-center lg:mx-0 lg:text-left">
           <h1 className="text-4xl leading-[1.15] font-semibold text-slate-800 sm:text-5xl">
             Rapat video untuk seluruh tim Falah
           </h1>
@@ -70,7 +70,7 @@ export function HomeView() {
             Terhubung, berkolaborasi, dan rayakan pencapaian dari mana saja dengan Vmeet.
           </p>
 
-          <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
             <NewMeetingMenu
               isPending={createRoom.isPending}
               onCreateInstant={handleInstantMeeting}
@@ -78,7 +78,7 @@ export function HomeView() {
               onStartRoom={(code) => router.push(`/${code}`)}
             />
 
-            <form onSubmit={handleJoinSubmit} className="flex min-w-0 items-center gap-2">
+            <form onSubmit={handleJoinSubmit} className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <div className="relative flex-1 sm:flex-initial">
                 <Keyboard aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -134,7 +134,7 @@ export function HomeView() {
           </p>
         </section>
 
-        <div data-animate>
+        <div data-animate className="hidden md:block">
           <FeatureCarousel />
         </div>
       </main>
