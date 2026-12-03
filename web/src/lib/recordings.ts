@@ -1,6 +1,6 @@
 import type { RecordingResolution } from "@/lib/recordingResolution";
 
-// PROTOTIPE: tidak ada server perekam. Rekaman hanya catatan di localStorage browser admin yang memulainya.
+// PROTOTIPE: tidak ada server perekam. Rekaman hanya catatan di localStorage browser host yang memulainya.
 // Tim BE: ganti dengan API rekaman sebenarnya (daftar, unduh, hapus) dan layanan perekam/egress.
 
 export type RecordingEntry = {

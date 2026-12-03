@@ -13,14 +13,14 @@ const MAX_OPTIONS = 5;
 type PollingViewProps = {
   polls: PollItem[];
   localIdentity: string;
-  isAdmin: boolean;
+  isHost: boolean;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionId: string) => void;
   onClosePoll: (pollId: string) => void;
 };
 
 /// Tampilan buat polling dan daftar polling aktif di panel Aktivitas.
-export function PollingView({ polls, localIdentity, isAdmin, onCreatePoll, onVotePoll, onClosePoll }: PollingViewProps) {
+export function PollingView({ polls, localIdentity, isHost, onCreatePoll, onVotePoll, onClosePoll }: PollingViewProps) {
   const [isCreating, setIsCreating] = useState(false);
 
   return (
@@ -33,17 +33,17 @@ export function PollingView({ polls, localIdentity, isAdmin, onCreatePoll, onVot
             setIsCreating(false);
           }}
         />
-      ) : isAdmin ? (
+      ) : isHost ? (
         <Button type="button" size="sm" onClick={() => setIsCreating(true)} className="h-9 gap-1.5 rounded-full">
           <Plus className="size-4" />
           Buat polling
         </Button>
       ) : (
-        <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">Polling dibuat dan ditutup oleh admin. Pilih jawabanmu di bawah.</p>
+        <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">Polling dibuat dan ditutup oleh pembuat rapat. Pilih jawabanmu di bawah.</p>
       )}
 
       {polls.length === 0 && !isCreating ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">{isAdmin ? "Belum ada polling. Buat polling pertama untuk peserta." : "Belum ada polling dari admin."}</p>
+        <p className="py-6 text-center text-xs text-muted-foreground">{isHost ? "Belum ada polling. Buat polling pertama untuk peserta." : "Belum ada polling dari pembuat rapat."}</p>
       ) : (
         <div className="flex flex-col gap-3">
           {polls.map((poll) => (
@@ -51,7 +51,7 @@ export function PollingView({ polls, localIdentity, isAdmin, onCreatePoll, onVot
               key={poll.id}
               poll={poll}
               localIdentity={localIdentity}
-              isAdmin={isAdmin}
+              isHost={isHost}
               onVote={(optionId) => onVotePoll(poll.id, optionId)}
               onClose={() => onClosePoll(poll.id)}
             />
@@ -144,13 +144,13 @@ function CreatePollForm({
 function PollCard({
   poll,
   localIdentity,
-  isAdmin,
+  isHost,
   onVote,
   onClose,
 }: {
   poll: PollItem;
   localIdentity: string;
-  isAdmin: boolean;
+  isHost: boolean;
   onVote: (optionId: string) => void;
   onClose: () => void;
 }) {
@@ -174,7 +174,7 @@ function PollCard({
             <button
               key={opt.id}
               type="button"
-              disabled={poll.isClosed || isAdmin}
+              disabled={poll.isClosed || isHost}
               onClick={() => onVote(opt.id)}
               className={cn(
                 "relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-xl border px-3 py-2 text-left text-xs transition-colors disabled:cursor-default",
@@ -200,7 +200,7 @@ function PollCard({
 
       <div className="flex items-center justify-between pt-1 text-[0.7rem] text-muted-foreground">
         <span>{totalVotes} suara · {poll.createdByName}</span>
-        {isAdmin && !poll.isClosed && (
+        {isHost && !poll.isClosed && (
           <Button type="button" variant="ghost" size="xs" onClick={onClose} className="h-6 rounded-full px-2 text-destructive hover:bg-red-50">
             Tutup polling
           </Button>

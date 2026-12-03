@@ -8,7 +8,7 @@ import { useRoomBus } from "@/hooks/useRoomBus";
 import type { RoomIdentity } from "@/hooks/useRoomIdentity";
 import { sanitizeNotesHtml } from "@/lib/notes";
 
-// Aturan peran: admin memulai/mengakhiri polling, catatan, pilih peserta acak, dan papan tulis.
+// Aturan peran: host memulai/mengakhiri polling, catatan, pilih peserta acak, dan papan tulis.
 // Peserta lain menjawab polling dan ikut menggambar di papan tulis. Pesan dikirim lewat useRoomBus.
 
 // ---------------------------------------------------------------- Polling
@@ -95,7 +95,7 @@ export function useMeetingPolls(roomCode: string, identity: RoomIdentity) {
   };
 
   const createPoll = (question: string, optionTexts: string[]) => {
-    if (!identity.isAdmin) return;
+    if (!identity.isHost) return;
     counterRef.current += 1;
     const pollId = `poll-${Date.now()}-${counterRef.current}`;
     broadcast({
@@ -116,7 +116,7 @@ export function useMeetingPolls(roomCode: string, identity: RoomIdentity) {
   };
 
   const closePoll = (pollId: string) => {
-    if (!identity.isAdmin) return;
+    if (!identity.isHost) return;
     broadcast({ type: "close", pollId });
   };
 
@@ -127,7 +127,7 @@ export function useMeetingPolls(roomCode: string, identity: RoomIdentity) {
 
 type NotesMessage = { type: "set"; html: string } | { type: "sync-request" } | { type: "snapshot"; html: string };
 
-/// Catatan bersama: admin menulis, peserta lain melihat langsung (hanya-baca) dan bisa mengunduhnya.
+/// Catatan bersama: host menulis, peserta lain melihat langsung (hanya-baca) dan bisa mengunduhnya.
 export function useMeetingNotes(roomCode: string, identity: RoomIdentity) {
   const [html, setHtml] = useState("");
   const htmlRef = useRef(html);
@@ -151,7 +151,7 @@ export function useMeetingNotes(roomCode: string, identity: RoomIdentity) {
   );
 
   const updateNotes = (nextHtml: string) => {
-    if (!identity.isAdmin) return;
+    if (!identity.isHost) return;
     setHtml(nextHtml);
     post({ type: "set", html: nextHtml });
   };
@@ -161,7 +161,7 @@ export function useMeetingNotes(roomCode: string, identity: RoomIdentity) {
 
 // ---------------------------------------------------------------- Pilih peserta acak
 
-export type PickMember = { id: string; name: string; isAdmin?: boolean };
+export type PickMember = { id: string; name: string; isHost?: boolean };
 
 export type PickState = {
   id: string;
@@ -179,7 +179,7 @@ const DEMO_PARTICIPANTS: PickMember[] = [
   { id: "demo-3", name: "Sinta Maharani" },
 ];
 
-/// Admin memulai pemilihan; hasil (siapa yang terpilih) dikirim ke semua peserta sehingga semua
+/// Host memulai pemilihan; hasil (siapa yang terpilih) dikirim ke semua peserta sehingga semua
 /// layar menampilkan animasi dan pemenang yang sama.
 export function useRandomPicker(roomCode: string, identity: RoomIdentity, members: PickMember[]) {
   const [pick, setPick] = useState<PickState | null>(null);
@@ -190,9 +190,9 @@ export function useRandomPicker(roomCode: string, identity: RoomIdentity, member
   });
 
   const startPick = () => {
-    if (!identity.isAdmin) return;
-    // Admin tidak ikut dipilih: hanya peserta biasa (dan peserta contoh).
-    const others = members.filter((member) => member.id !== identity.id && !member.isAdmin);
+    if (!identity.isHost) return;
+    // Host tidak ikut dipilih: hanya peserta biasa (dan peserta contoh).
+    const others = members.filter((member) => member.id !== identity.id && !member.isHost);
     const candidates = [...others, ...DEMO_PARTICIPANTS];
     const winner = candidates[Math.floor(Math.random() * candidates.length)];
     counterRef.current += 1;
@@ -207,7 +207,7 @@ export function useRandomPicker(roomCode: string, identity: RoomIdentity, member
   };
 
   const closePick = () => {
-    if (!identity.isAdmin) return;
+    if (!identity.isHost) return;
     setPick(null);
     post({ type: "close" });
   };
@@ -228,7 +228,7 @@ type SeenMember = PickMember & { seenAt: number };
 /// mengirim tanda hadir (tab ditutup mendadak) dihapus setelah beberapa detik.
 export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
   const [others, setOthers] = useState<SeenMember[]>([]);
-  const self: PickMember = { id: identity.id, name: identity.name, isAdmin: identity.isAdmin };
+  const self: PickMember = { id: identity.id, name: identity.name, isHost: identity.isHost };
 
   const post = useRoomBus<PresenceMessage>(
     roomCode,
@@ -250,13 +250,13 @@ export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      post({ type: "here", member: { id: identity.id, name: identity.name, isAdmin: identity.isAdmin } });
+      post({ type: "here", member: { id: identity.id, name: identity.name, isHost: identity.isHost } });
       setOthers((current) => current.filter((member) => Date.now() - member.seenAt < PRESENCE_TIMEOUT_MS));
     }, PRESENCE_HEARTBEAT_MS);
     return () => clearInterval(interval);
-  }, [post, identity.id, identity.name, identity.isAdmin]);
+  }, [post, identity.id, identity.name, identity.isHost]);
 
-  return others.map(({ id, name, isAdmin }) => ({ id, name, isAdmin }));
+  return others.map(({ id, name, isHost }) => ({ id, name, isHost }));
 }
 
 // ---------------------------------------------------------------- Papan tulis
@@ -269,7 +269,7 @@ type WhiteboardMessage =
   | { type: "sync-request" }
   | { type: "snapshot"; isOpen: boolean; elements: SketchElement[] };
 
-/// Papan tulis bersama. Admin membuka/menutup; semua peserta ikut menggambar selama terbuka.
+/// Papan tulis bersama. Host membuka/menutup; semua peserta ikut menggambar selama terbuka.
 export function useMeetingWhiteboard(roomCode: string, identity: RoomIdentity) {
   const [isOpen, setIsOpen] = useState(false);
   const [elements, setElements] = useState<SketchElement[]>([]);
@@ -307,7 +307,7 @@ export function useMeetingWhiteboard(roomCode: string, identity: RoomIdentity) {
   );
 
   const setBoardOpen = (nextOpen: boolean) => {
-    if (!identity.isAdmin) return;
+    if (!identity.isHost) return;
     setIsOpen(nextOpen);
     post({ type: "open", isOpen: nextOpen });
   };
@@ -334,8 +334,8 @@ type RecordingMessage =
   | { type: "sync-request" }
   | { type: "snapshot"; state: RecordingState };
 
-/// Status rekaman rapat. Hanya admin yang memulai/menghentikan; semua peserta melihat tanda "Merekam".
-/// Prototipe: tidak ada perekam sungguhan, hanya catatan rekaman di browser admin yang memulainya.
+/// Status rekaman rapat. Hanya host yang memulai/menghentikan; semua peserta melihat tanda "Merekam".
+/// Prototipe: tidak ada perekam sungguhan, hanya catatan rekaman di browser host yang memulainya.
 export function useMeetingRecording(roomCode: string, identity: RoomIdentity) {
   const [state, setState] = useState<RecordingState | null>(null);
   const stateRef = useRef(state);
@@ -363,15 +363,15 @@ export function useMeetingRecording(roomCode: string, identity: RoomIdentity) {
   );
 
   const startRecording = (resolution: RecordingResolution) => {
-    if (!identity.isAdmin || stateRef.current) return;
+    if (!identity.isHost || stateRef.current) return;
     const next: RecordingState = { startedAt: new Date().toISOString(), resolution, startedById: identity.id, startedByName: identity.name };
     setState(next);
-    startRecordingEntry(roomCode, resolution, identity.id, next.startedAt);
+    startRecordingEntry(roomCode, resolution, identity.userId, next.startedAt);
     post({ type: "start", state: next });
   };
 
   const stopRecording = () => {
-    if (!identity.isAdmin || !stateRef.current) return;
+    if (!identity.isHost || !stateRef.current) return;
     setState(null);
     stopRecordingEntry(roomCode);
     post({ type: "stop" });

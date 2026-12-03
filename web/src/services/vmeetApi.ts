@@ -1,5 +1,5 @@
-import type { UserRole } from "@/lib/dummyUsers";
-import { loginAccount } from "@/services/accountsApi";
+import { findAccount } from "@/lib/dummyUsers";
+import { markRoomHost } from "@/lib/roomHosts";
 import { makeRoomCode } from "@/lib/roomCode";
 
 // PROTOTIPE: tidak ada backend. Sesi dan ruang rapat disimulasikan di browser (localStorage).
@@ -13,7 +13,6 @@ export type CurrentUser = {
   email: string | null;
   picture: string | null;
   provider: AuthProvider;
-  role: UserRole;
 };
 
 export type RoomToken = { token: string; serverUrl: string };
@@ -30,9 +29,7 @@ const readUser = (): CurrentUser | null => {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CurrentUser;
-    // Sesi dari versi lama (tanpa peran) dianggap tidak valid.
-    return parsed.role ? parsed : null;
+    return JSON.parse(raw) as CurrentUser;
   } catch {
     return null;
   }
@@ -48,7 +45,8 @@ export const vmeetApi = {
   },
   /// Login dengan email dan kata sandi dummy (lihat lib/dummyUsers.ts).
   signIn: async (email: string, password: string): Promise<CurrentUser> => {
-    const account = await loginAccount(email, password);
+    await wait();
+    const account = findAccount(email, password);
     if (!account) throw new InvalidCredentialsError("Email atau kata sandi salah");
     const user: CurrentUser = {
       id: account.id,
@@ -56,14 +54,17 @@ export const vmeetApi = {
       email: account.email,
       picture: null,
       provider: "dev",
-      role: account.role,
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     return user;
   },
   createRoom: async () => {
     await wait();
-    return { code: makeRoomCode() };
+    const code = makeRoomCode();
+    // Pembuat ruang menjadi host (satu-satunya yang boleh memakai tool rapat).
+    const creator = readUser();
+    if (creator) markRoomHost(code, creator.id);
+    return { code };
   },
   createRoomToken: async (code: string): Promise<RoomToken> => {
     void code;

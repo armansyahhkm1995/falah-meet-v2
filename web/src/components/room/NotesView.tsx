@@ -16,7 +16,7 @@ type NotesViewProps = {
 const CONTENT_CLASS =
   "min-h-40 text-sm leading-relaxed outline-none [&_h1]:my-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:my-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:my-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5";
 
-/// Berbagi catatan: admin menulis (format dasar), peserta lain melihat langsung dan bisa mengunduh.
+/// Berbagi catatan: host menulis (format dasar), peserta lain melihat langsung dan bisa mengunduh.
 export function NotesView({ roomCode, html, canEdit, onChange }: NotesViewProps) {
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -77,7 +77,7 @@ export function NotesView({ roomCode, html, canEdit, onChange }: NotesViewProps)
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-3">
-          <p className="text-xs text-muted-foreground">Catatan dibagikan admin rapat (hanya-baca).</p>
+          <p className="text-xs text-muted-foreground">Catatan dibagikan pembuat rapat (hanya-baca).</p>
           <FormatButton label="Unduh catatan" onClick={handleDownload} disabled={isNotesEmpty(html)}>
             <Download />
           </FormatButton>

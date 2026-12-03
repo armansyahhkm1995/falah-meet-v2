@@ -24,8 +24,8 @@ const formatDuration = (seconds: number) => {
   return minutes > 0 ? `${minutes} mnt ${seconds % 60} dtk` : `${seconds} dtk`;
 };
 
-/// Tab Rekaman (hanya admin): rekaman yang berjalan, diproses, dan siap diunduh.
-export function RecordingSettings() {
+/// Tab Rekaman (hanya host): rekaman yang berjalan, diproses, dan siap diunduh.
+export function RecordingSettings({ userId }: { userId?: string }) {
   const raw = useSyncExternalStore(subscribeRecordings, readRaw, () => "[]");
   const [now, setNow] = useState(() => Date.now());
   const [pendingDelete, setPendingDelete] = useState<RecordingEntry | null>(null);
@@ -35,7 +35,7 @@ export function RecordingSettings() {
     return () => clearInterval(timer);
   }, []);
 
-  const views = (JSON.parse(raw) as RecordingEntry[]).map((entry) => toRecordingView(entry, now));
+  const views = (JSON.parse(raw) as RecordingEntry[]).filter((entry) => entry.ownerId === userId).map((entry) => toRecordingView(entry, now));
   const ready = views.filter((view): view is Extract<RecordingView, { kind: "ready" }> => view.kind === "ready");
   const pending = views.filter((view) => view.kind !== "ready");
 
@@ -49,7 +49,7 @@ export function RecordingSettings() {
   };
 
   if (views.length === 0) {
-    return <EmptyState icon={Film} title="Belum ada rekaman" description="Rekaman rapat yang kamu mulai dari panel Aktivitas akan muncul di sini." />;
+    return <EmptyState icon={Film} title="Belum ada rekaman" description="Rekaman dari rapat yang kamu buat akan muncul di sini." />;
   }
 
   return (

@@ -15,7 +15,7 @@ type ActivityTab = "menu" | "polling" | "notes";
 
 type ActivitiesPanelProps = {
   roomCode: string;
-  isAdmin: boolean;
+  isHost: boolean;
   polls: PollItem[];
   localIdentity: string;
   notesHtml: string;
@@ -38,10 +38,10 @@ const TAB_TITLES: Record<Exclude<ActivityTab, "menu">, string> = {
 };
 
 /// Panel Aktivitas: Polling, Berbagi catatan, Pilih peserta acak, dan Papan tulis.
-/// Admin memulai/mengakhiri semuanya; peserta lain menjawab polling dan ikut menggambar di papan tulis.
+/// Host memulai/mengakhiri semuanya; peserta lain menjawab polling dan ikut menggambar di papan tulis.
 export function ActivitiesPanel({
   roomCode,
-  isAdmin,
+  isHost,
   polls,
   localIdentity,
   notesHtml,
@@ -74,14 +74,14 @@ export function ActivitiesPanel({
             <PollingView
               polls={polls}
               localIdentity={localIdentity}
-              isAdmin={isAdmin}
+              isHost={isHost}
               onCreatePoll={onCreatePoll}
               onVotePoll={onVotePoll}
               onClosePoll={onClosePoll}
             />
           </ScrollArea>
         ) : (
-          <NotesView roomCode={roomCode} html={notesHtml} canEdit={isAdmin} onChange={onUpdateNotes} />
+          <NotesView roomCode={roomCode} html={notesHtml} canEdit={isHost} onChange={onUpdateNotes} />
         )}
       </div>
     );
@@ -90,9 +90,9 @@ export function ActivitiesPanel({
   return (
     <div className="flex flex-col gap-3 overflow-y-auto px-5 py-4">
       <p className="text-xs text-muted-foreground">
-        {isAdmin
-          ? "Kamu admin rapat: kamu yang memulai dan mengakhiri fitur interaktif."
-          : "Fitur interaktif dikendalikan admin rapat. Kamu bisa menjawab polling dan ikut menggambar di papan tulis."}
+        {isHost
+          ? "Kamu pembuat rapat: hanya kamu yang bisa memakai tool rapat."
+          : "Tool rapat dikendalikan pembuat rapat. Kamu bisa menjawab polling dan ikut menggambar di papan tulis."}
       </p>
 
       <div className="flex items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50/40 p-3.5">
@@ -103,12 +103,12 @@ export function ActivitiesPanel({
           <h3 className="text-sm font-medium text-slate-800">Rekam rapat</h3>
           <p id="recording-notice" role="status" className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
             {isRecording
-              ? isAdmin
+              ? isHost
                 ? "Rekaman sedang berlangsung. Hasilnya muncul di Setelan, tab Rekaman."
                 : `Rapat ini sedang direkam${recordedBy ? ` oleh ${recordedBy}` : ""}.`
-              : isAdmin
+              : isHost
                 ? "Siap merekam. Hasilnya muncul di Setelan, tab Rekaman."
-                : "Hanya admin yang bisa merekam rapat."}
+                : "Hanya pembuat rapat yang bisa merekam."}
           </p>
         </div>
         <button
@@ -117,7 +117,7 @@ export function ActivitiesPanel({
           aria-checked={isRecording}
           aria-label="Rekam rapat"
           aria-describedby="recording-notice"
-          disabled={!isAdmin}
+          disabled={!isHost}
           onClick={onToggleRecording}
           className={cn(
             "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50",
@@ -131,7 +131,7 @@ export function ActivitiesPanel({
       <ToolCard
         icon={<BarChart3 aria-hidden className="size-4" />}
         title="Polling"
-        description={isAdmin ? "Buat jajak pendapat cepat untuk peserta rapat." : "Lihat dan jawab polling dari admin."}
+        description={isHost ? "Buat jajak pendapat cepat untuk peserta rapat." : "Lihat dan jawab polling dari pembuat rapat."}
         badge={activePollCount > 0 ? `${activePollCount} aktif` : undefined}
         onClick={() => setActiveTab("polling")}
       />
@@ -139,7 +139,7 @@ export function ActivitiesPanel({
       <ToolCard
         icon={<NotebookPen aria-hidden className="size-4" />}
         title="Berbagi catatan"
-        description={isAdmin ? "Tulis catatan rapat dan bagikan ke peserta." : "Lihat catatan yang dibagikan admin."}
+        description={isHost ? "Tulis catatan rapat dan bagikan ke peserta." : "Lihat catatan yang dibagikan pembuat rapat."}
         badge={!isNotesEmpty(notesHtml) ? "Ada catatan" : undefined}
         onClick={() => setActiveTab("notes")}
       />
@@ -147,9 +147,9 @@ export function ActivitiesPanel({
       <ToolCard
         icon={<Shuffle aria-hidden className="size-4" />}
         title="Pilih peserta acak"
-        description={isAdmin ? "Pilih satu peserta secara acak. Hasilnya tampil di semua layar." : "Hanya admin yang bisa memulai pemilihan acak."}
+        description={isHost ? "Pilih satu peserta secara acak. Hasilnya tampil di semua layar." : "Hanya pembuat rapat yang bisa memulai pemilihan acak."}
         badge={isPickActive ? "Berjalan" : undefined}
-        isLocked={!isAdmin}
+        isLocked={!isHost}
         onClick={onStartPick}
       />
 
@@ -157,16 +157,16 @@ export function ActivitiesPanel({
         icon={<PenTool aria-hidden className="size-4" />}
         title="Papan tulis"
         description={
-          isAdmin
+          isHost
             ? isWhiteboardOpen
               ? "Klik untuk menutup papan tulis kolaboratif."
               : "Buka papan tulis agar semua peserta bisa menggambar bersama."
             : isWhiteboardOpen
-              ? "Papan tulis sedang dibuka admin di panggung."
-              : "Hanya admin yang bisa membuka papan tulis."
+              ? "Papan tulis sedang dibuka pembuat rapat di panggung."
+              : "Hanya pembuat rapat yang bisa membuka papan tulis."
         }
         badge={isWhiteboardOpen ? "Terbuka" : undefined}
-        isLocked={!isAdmin}
+        isLocked={!isHost}
         onClick={onToggleWhiteboard}
       />
     </div>
@@ -200,7 +200,7 @@ function ToolCard({ icon, title, description, badge, isLocked = false, onClick }
           {isLocked ? (
             <Badge variant="secondary" className="gap-1 rounded-full bg-slate-100 text-[0.65rem] text-slate-600">
               <Lock aria-hidden className="size-3" />
-              Admin
+              Host
             </Badge>
           ) : (
             badge && (

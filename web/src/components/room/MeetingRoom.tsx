@@ -46,7 +46,7 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
   const { isHandRaised, toggleHand } = useRaiseHand();
   const localSpeakerName = room.localParticipant.name || "Kamu";
   const captions = useLiveCaptions(localSpeakerName);
-  const identity = useRoomIdentity();
+  const identity = useRoomIdentity(roomCode);
   const presence = useRoomPresence(roomCode, identity);
   const pollState = useMeetingPolls(roomCode, identity);
   const notes = useMeetingNotes(roomCode, identity);
@@ -84,7 +84,7 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
     [MEETING_PANEL.ACTIVITIES]: (
       <ActivitiesPanel
         roomCode={roomCode}
-        isAdmin={identity.isAdmin}
+        isHost={identity.isHost}
         polls={pollState.polls}
         localIdentity={identity.id}
         notesHtml={notes.notesHtml}
@@ -124,7 +124,7 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
               elements={whiteboard.elements}
               remoteRevision={whiteboard.remoteRevision}
               onSyncElements={whiteboard.syncElements}
-              onClose={identity.isAdmin ? () => whiteboard.setBoardOpen(false) : undefined}
+              onClose={identity.isHost ? () => whiteboard.setBoardOpen(false) : undefined}
             />
           ) : (
             <MeetingStage layout={layout} pinnedIdentity={pinnedIdentity} onTogglePin={handleTogglePin} />
@@ -171,7 +171,7 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
         onToggleCaptions={captions.toggleCaptions}
         onSendReaction={sendReaction}
         onLeave={() => {
-          // Admin yang merekam lalu keluar: rekaman dihentikan agar tersimpan.
+          // Host yang merekam lalu keluar: rekaman dihentikan agar tersimpan.
           if (recordingState.recording?.startedById === identity.id) recordingState.stopRecording();
           void room.disconnect();
           onLeave?.();

@@ -28,7 +28,7 @@ export function PickerOverlay({ pick, identity, onClose, onPickAgain }: PickerOv
         key={pick.id}
         pick={pick}
         identity={identity}
-        onClose={() => (identity.isAdmin ? onClose() : setHiddenPickId(pick.id))}
+        onClose={() => (identity.isHost ? onClose() : setHiddenPickId(pick.id))}
         onPickAgain={onPickAgain}
       />
     </div>
@@ -77,7 +77,7 @@ function PickerCard({ pick, identity, onClose, onPickAgain }: { pick: PickState;
         <p className="mt-1 text-base font-medium text-slate-800">{isWinner ? "Kamu terpilih!" : `${pick.winner.name} terpilih`}</p>
       )}
 
-      {isDone && identity.isAdmin && (
+      {isDone && identity.isHost && (
         <div className="mt-5 flex justify-center gap-2">
           <Button type="button" variant="outline" onClick={onPickAgain} className="h-10 gap-1.5 rounded-full px-5">
             <Shuffle className="size-4" />

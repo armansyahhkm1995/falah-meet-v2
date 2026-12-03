@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageTransition } from "@/components/motion/PageTransition";
@@ -10,13 +9,11 @@ import { MeetingIllustration } from "@/components/login/MeetingIllustration";
 import { DUMMY_ACCOUNTS } from "@/lib/dummyUsers";
 import { InvalidCredentialsError, vmeetApi } from "@/services/vmeetApi";
 
-const DEMO_ADMIN = DUMMY_ACCOUNTS.find((account) => account.role === "admin");
-const DEMO_MEMBER = DUMMY_ACCOUNTS.find((account) => account.role === "member");
+const DEMO_ACCOUNTS = DUMMY_ACCOUNTS.slice(0, 2);
 
 export function LoginView() {
   const searchParams = useSearchParams();
   const returnTo = searchParams.get("returnTo") ?? "/";
-  const isAdminLogin = searchParams.get("admin") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,13 +25,7 @@ export function LoginView() {
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const user = await vmeetApi.signIn(email, password);
-      if (isAdminLogin && user.role !== "admin") {
-        // Sesi non-admin tidak dipakai untuk menu Admin.
-        await vmeetApi.logout();
-        setErrorMessage("Akun ini bukan admin. Masuk dengan akun yang memiliki peran admin.");
-        return;
-      }
+      await vmeetApi.signIn(email, password);
       const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
       window.location.assign(target);
     } catch (error) {
@@ -44,8 +35,7 @@ export function LoginView() {
     }
   };
 
-  const fillDemo = (account: typeof DEMO_ADMIN) => {
-    if (!account) return;
+  const fillDemo = (account: (typeof DEMO_ACCOUNTS)[number]) => {
     setEmail(account.email);
     setPassword(account.password);
     setErrorMessage(null);
@@ -80,22 +70,9 @@ export function LoginView() {
           </div>
 
           <div data-animate className="text-center">
-            <h1 className="text-2xl font-semibold text-slate-800">
-              {isAdminLogin ? "Masuk sebagai admin" : "Hai, selamat datang kembali"}
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {isAdminLogin
-                ? "Menu Admin hanya bisa dibuka oleh pengguna dengan peran admin."
-                : "Masuk untuk mulai rapat dan berkolaborasi bersama tim."}
-            </p>
+            <h1 className="text-2xl font-semibold text-slate-800">Hai, selamat datang kembali</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Masuk untuk mulai rapat dan berkolaborasi bersama tim.</p>
           </div>
-
-          {isAdminLogin && (
-            <p data-animate className="flex items-start gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
-              <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              Kamu akan kembali ke halaman sebelumnya setelah berhasil masuk.
-            </p>
-          )}
 
           {errorMessage && (
             <p data-animate role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">
@@ -132,12 +109,11 @@ export function LoginView() {
           <div data-animate className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 px-4 py-3 text-xs text-muted-foreground">
             <p className="font-medium text-slate-700">Akun demo (prototipe)</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="xs" className="rounded-full" onClick={() => fillDemo(DEMO_ADMIN)}>
-                Isi akun admin
-              </Button>
-              <Button type="button" variant="outline" size="xs" className="rounded-full" onClick={() => fillDemo(DEMO_MEMBER)}>
-                Isi akun anggota
-              </Button>
+              {DEMO_ACCOUNTS.map((account) => (
+                <Button key={account.id} type="button" variant="outline" size="xs" className="rounded-full" onClick={() => fillDemo(account)}>
+                  Isi akun {account.name.split(" ")[0]}
+                </Button>
+              ))}
             </div>
           </div>
 

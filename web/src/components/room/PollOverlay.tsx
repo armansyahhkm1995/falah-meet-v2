@@ -14,7 +14,7 @@ type PollOverlayProps = {
   onClose: (pollId: string) => void;
 };
 
-/// Polling aktif tampil di panggung semua peserta. Peserta memilih jawaban; admin melihat hasil
+/// Polling aktif tampil di panggung semua peserta. Peserta memilih jawaban; host melihat hasil
 /// langsung dan menutup polling. Peserta bisa menyembunyikan kartu (Lewati) tanpa menjawab.
 export function PollOverlay({ polls, identity, onVote, onClose }: PollOverlayProps) {
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
@@ -23,7 +23,7 @@ export function PollOverlay({ polls, identity, onVote, onClose }: PollOverlayPro
 
   const totalVotes = activePoll.options.reduce((sum, option) => sum + option.voterIds.length, 0);
   const hasVoted = activePoll.options.some((option) => option.voterIds.includes(identity.id));
-  const showResults = identity.isAdmin || hasVoted;
+  const showResults = identity.isHost || hasVoted;
 
   return (
     <div className="absolute inset-0 z-20 grid place-items-center overflow-y-auto rounded-3xl bg-white/70 p-4 backdrop-blur-[2px]">
@@ -41,7 +41,7 @@ export function PollOverlay({ polls, identity, onVote, onClose }: PollOverlayPro
             const percent = totalVotes > 0 ? Math.round((voteCount / totalVotes) * 100) : 0;
             const isSelected = option.voterIds.includes(identity.id);
 
-            if (identity.isAdmin) {
+            if (identity.isHost) {
               return (
                 <li key={option.id}>
                   <ResultBar label={option.text} count={voteCount} percent={percent} />
@@ -83,7 +83,7 @@ export function PollOverlay({ polls, identity, onVote, onClose }: PollOverlayPro
 
         <div className="mt-5 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">{totalVotes} suara</span>
-          {identity.isAdmin ? (
+          {identity.isHost ? (
             <Button type="button" onClick={() => onClose(activePoll.id)} className="h-10 rounded-full bg-red-100 px-6 text-red-600 hover:bg-red-200">
               Tutup polling
             </Button>

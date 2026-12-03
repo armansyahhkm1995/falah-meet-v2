@@ -8,7 +8,7 @@ type WhiteboardStageProps = {
   elements: SketchElement[];
   remoteRevision: number;
   onSyncElements: (elements: SketchElement[]) => void;
-  /// Hanya admin yang bisa menutup papan tulis; peserta lain tidak diberi tombol tutup.
+  /// Hanya pembuat rapat yang bisa menutup papan tulis; peserta lain tidak diberi tombol tutup.
   onClose?: () => void;
 };
 
