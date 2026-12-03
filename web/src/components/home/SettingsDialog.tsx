@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePersistentUserChoices } from "@livekit/components-react";
 import { AnimatedIcon } from "@/components/ui/animated-icon";
@@ -9,17 +9,19 @@ import {
   Video as videoLight,
   Mic as voiceLight,
   Volume2 as volumeUpLight,
+  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isMediaSupported, useAudioLevel, useDeviceList, useMediaStream } from "@/hooks/useMediaPreview";
 import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useCurrentUser } from "@/hooks/useVmeet";
-import { listAdmins } from "@/lib/dummyUsers";
+import { MIN_PASSWORD_LENGTH, addAdminAccount, listAdmins } from "@/lib/dummyUsers";
 import { cn } from "@/lib/utils";
 
 type SettingsTab = "audio" | "video" | "admin";
@@ -87,9 +89,32 @@ export function SettingsDialog() {
   );
 }
 
-/// Tab Admin: daftar pengguna yang memiliki peran admin. Hanya dapat dibuka oleh admin.
+/// Tab Admin: daftar pengguna berperan admin dan form menambah admin baru. Hanya dapat dibuka admin.
 function AdminSettings({ currentUserId }: { currentUserId?: string }) {
-  const admins = listAdmins();
+  const [admins, setAdmins] = useState(listAdmins);
+  const [isAdding, setIsAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [addedName, setAddedName] = useState<string | null>(null);
+
+  const handleAdd = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const result = addAdminAccount({ name, email, password });
+    if (!result.ok) {
+      setErrorMessage(result.error);
+      return;
+    }
+    setAdmins(listAdmins());
+    setAddedName(name.trim());
+    setErrorMessage(null);
+    setName("");
+    setEmail("");
+    setPassword("");
+    setIsAdding(false);
+  };
+
   return (
     <section className="flex flex-col gap-4">
       <div>
@@ -98,6 +123,7 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
           Admin dapat memulai dan mengakhiri polling, berbagi catatan, pilih peserta acak, dan papan tulis di ruang rapat.
         </p>
       </div>
+
       <ul className="flex flex-col divide-y rounded-2xl border">
         {admins.map((admin) => (
           <li key={admin.id} className="flex items-center gap-3 px-4 py-3">
@@ -116,6 +142,72 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">Total {admins.length} admin.</p>
+
+      {addedName && !isAdding && (
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          {addedName} ditambahkan sebagai admin.
+        </p>
+      )}
+
+      {isAdding ? (
+        <form onSubmit={handleAdd} className="flex flex-col gap-3 rounded-2xl border border-sky-100 bg-sky-50/40 p-4">
+          <h4 className="text-sm font-medium">Tambah admin baru</h4>
+          <Input aria-label="Nama lengkap" placeholder="Nama lengkap" value={name} onChange={(event) => setName(event.target.value)} className="h-10 bg-white" required />
+          <Input
+            type="email"
+            aria-label="Email kantor"
+            placeholder="Email kantor"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="h-10 bg-white"
+            required
+          />
+          <Input
+            type="password"
+            aria-label="Kata sandi"
+            placeholder={`Kata sandi (min. ${MIN_PASSWORD_LENGTH} karakter)`}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="h-10 bg-white"
+            required
+          />
+          {errorMessage && (
+            <p role="alert" className="text-xs text-destructive">
+              {errorMessage}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full"
+              onClick={() => {
+                setIsAdding(false);
+                setErrorMessage(null);
+              }}
+            >
+              Batal
+            </Button>
+            <Button type="submit" className="rounded-full px-5">
+              Simpan
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setIsAdding(true);
+            setAddedName(null);
+          }}
+          className="h-10 w-fit gap-2 rounded-full px-5"
+        >
+          <UserPlus aria-hidden className="size-4" />
+          Tambah admin
+        </Button>
+      )}
+      <p className="text-xs text-muted-foreground">Prototipe: admin baru hanya tersimpan di browser ini.</p>
     </section>
   );
 }

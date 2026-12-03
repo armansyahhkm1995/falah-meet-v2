@@ -23,9 +23,56 @@ export const DUMMY_ACCOUNTS: DummyAccount[] = [
   { id: "u-member-2", name: "Fajar Nugroho", email: "fajar.nugroho@falah.one", password: "user123", role: "member" },
 ];
 
+const EXTRA_ACCOUNTS_KEY = "vmeet-prototype-extra-admins";
+
+// Admin yang ditambahkan lewat menu Admin. PROTOTIPE: hanya tersimpan di browser ini (localStorage).
+const readExtraAccounts = (): DummyAccount[] => {
+  try {
+    const raw = localStorage.getItem(EXTRA_ACCOUNTS_KEY);
+    return raw ? (JSON.parse(raw) as DummyAccount[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+const allAccounts = () => [...DUMMY_ACCOUNTS, ...readExtraAccounts()];
+
 export const findAccount = (email: string, password: string) =>
-  DUMMY_ACCOUNTS.find((account) => account.email === email.trim().toLowerCase() && account.password === password);
+  allAccounts().find((account) => account.email === email.trim().toLowerCase() && account.password === password);
 
 /// Daftar pengguna berperan admin (tanpa kata sandi), untuk tab Admin di Setelan.
 export const listAdmins = () =>
-  DUMMY_ACCOUNTS.filter((account) => account.role === "admin").map(({ id, name, email, role }) => ({ id, name, email, role }));
+  allAccounts()
+    .filter((account) => account.role === "admin")
+    .map(({ id, name, email, role }) => ({ id, name, email, role }));
+
+export const MIN_PASSWORD_LENGTH = 6;
+
+type AddAdminResult = { ok: true } | { ok: false; error: string };
+
+/// Menambah pengguna baru sebagai admin. Tim BE: ganti dengan endpoint manajemen pengguna.
+export function addAdminAccount(input: { name: string; email: string; password: string }): AddAdminResult {
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name) return { ok: false, error: "Nama wajib diisi." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Format email tidak valid." };
+  if (input.password.length < MIN_PASSWORD_LENGTH) {
+    return { ok: false, error: `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.` };
+  }
+  if (allAccounts().some((account) => account.email === email)) {
+    return { ok: false, error: "Email sudah terdaftar." };
+  }
+  const account: DummyAccount = {
+    id: `u-admin-${Date.now()}`,
+    name,
+    email,
+    password: input.password,
+    role: "admin",
+  };
+  try {
+    localStorage.setItem(EXTRA_ACCOUNTS_KEY, JSON.stringify([...readExtraAccounts(), account]));
+  } catch {
+    return { ok: false, error: "Tidak bisa menyimpan di browser ini." };
+  }
+  return { ok: true };
+}
