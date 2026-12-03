@@ -86,14 +86,14 @@ export function MeetingControlBar({
   };
 
   return (
-    <footer className="flex items-center justify-center gap-3 rounded-3xl border border-sky-100 bg-white/95 px-2 py-2 shadow-[0_10px_30px_-12px_rgb(31_122_224/0.25)] backdrop-blur md:grid md:grid-cols-[1fr_auto_1fr] md:px-4 md:py-3">
-      <div className="hidden items-center gap-3 md:flex">
+    <footer className="flex flex-col gap-2 rounded-3xl border border-sky-100 bg-white/95 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_10px_30px_-12px_rgb(31_122_224/0.25)] backdrop-blur md:flex-row md:items-center md:justify-center md:gap-4 md:px-4 md:py-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-3">
+      <div className="hidden items-center gap-3 lg:flex">
         <span className="text-sm font-medium text-slate-600 tabular-nums">{timeLabel}</span>
         <span aria-hidden className="h-5 w-px bg-sky-200" />
         <RoomCodeField roomCode={roomCode} isCompact />
       </div>
 
-      <div role="toolbar" aria-label="Kontrol rapat" className="flex items-center gap-1 md:gap-2">
+      <div role="toolbar" aria-label="Kontrol rapat" className="flex items-center justify-between md:justify-center md:gap-2">
         <DeviceControl source={Track.Source.Microphone} />
         <DeviceControl source={Track.Source.Camera} />
         <ControlButton
@@ -179,7 +179,7 @@ export function MeetingControlBar({
         </ControlButton>
       </div>
 
-      <div role="toolbar" aria-label="Alat rapat" className="flex items-center gap-1 md:justify-end md:gap-2">
+      <div role="toolbar" aria-label="Alat rapat" className="flex items-center justify-around border-t border-sky-50 pt-2 md:justify-end md:gap-2 md:border-t-0 md:pt-0">
         <PanelButton panel={MEETING_PANEL.PARTICIPANTS} label="Peserta" count={participantCount} activePanel={activePanel} onTogglePanel={onTogglePanel}>
           <Users />
         </PanelButton>

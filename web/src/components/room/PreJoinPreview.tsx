@@ -62,12 +62,12 @@ export function PreJoinPreview({
         {isVideoActive ? (
           <ActiveCameraFeed deviceId={videoDeviceId || undefined} onBlocked={handleBlocked} />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center gap-3 px-4 text-center">
+          <div className="flex size-full flex-col items-center justify-center gap-2 px-4 pb-14 text-center md:gap-3 md:pb-0">
             <UserAvatar
               name={userName}
               picture={userPicture}
-              className="size-20 shadow-(--falah-shadow)"
-              fallbackClassName="text-2xl"
+              className="size-14 shadow-(--falah-shadow) md:size-20"
+              fallbackClassName="text-xl md:text-2xl"
             />
             <p className="text-sm font-medium text-slate-600">Kamera dimatikan</p>
           </div>
@@ -75,7 +75,7 @@ export function PreJoinPreview({
 
         <span
           className={cn(
-            "absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium backdrop-blur",
+            "absolute top-3 left-3 rounded-full md:top-4 md:left-4 px-3 py-1 text-xs font-medium backdrop-blur",
             isVideoActive ? "bg-slate-900/45 text-white" : "bg-white/90 text-slate-700 shadow-xs",
           )}
         >
@@ -89,7 +89,7 @@ export function PreJoinPreview({
           aria-label="Tes speaker"
           onClick={() => void playTestSound(speakerId || undefined)}
           className={cn(
-            "absolute top-4 right-4 rounded-full backdrop-blur",
+            "absolute top-3 right-3 rounded-full backdrop-blur md:top-4 md:right-4",
             isVideoActive
               ? "bg-slate-900/45 text-white hover:bg-slate-900/65 hover:text-white"
               : "bg-white/90 text-slate-700 shadow-xs hover:bg-white",
@@ -98,7 +98,7 @@ export function PreJoinPreview({
           <Volume2 className="size-4" />
         </Button>
 
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-3">
+        <div className="absolute bottom-3 left-1/2 flex md:bottom-4 -translate-x-1/2 items-center gap-3">
           <Button
             type="button"
             variant="ghost"

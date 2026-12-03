@@ -62,9 +62,9 @@ export function SettingsDialog() {
         <AnimatedIcon icon={settingLight} size={22} isHovered={isOpen} />
       </DialogTrigger>
       <DialogContent className="w-[min(50rem,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-none">
-        <div className="grid h-[min(34rem,calc(100dvh-4rem))] grid-cols-[14rem_1fr]">
-          <nav aria-label="Kategori setelan" className="flex flex-col gap-1 border-r py-6 pr-3">
-            <DialogTitle className="mb-4 px-6 text-xl font-normal">Setelan</DialogTitle>
+        <div className="grid h-[min(34rem,calc(100dvh-4rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[14rem_1fr] md:grid-rows-1">
+          <nav aria-label="Kategori setelan" className="flex flex-wrap items-center gap-1 border-b px-4 pt-4 pb-3 md:flex-col md:items-stretch md:flex-nowrap md:border-r md:border-b-0 md:px-0 md:py-6 md:pr-3">
+            <DialogTitle className="w-full px-1 pr-10 pb-1 text-xl font-normal md:mb-4 md:px-6 md:pb-0">Setelan</DialogTitle>
             <DialogDescription className="sr-only">Pilih mikrofon, pengeras suara, dan kamera untuk rapat.</DialogDescription>
             {TABS.map((tab) => (
               <button
@@ -73,7 +73,7 @@ export function SettingsDialog() {
                 aria-current={activeTab === tab.id ? "page" : undefined}
                 onClick={() => handleSelectTab(tab.id)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-4 rounded-r-full py-3 pl-6 text-left text-sm transition-colors hover:bg-muted",
+                  "flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-left text-sm transition-colors hover:bg-muted md:gap-4 md:rounded-l-none md:rounded-r-full md:py-3 md:pr-4 md:pl-6",
                   activeTab === tab.id && "bg-primary/10 font-medium text-primary hover:bg-primary/10",
                 )}
               >
@@ -84,7 +84,7 @@ export function SettingsDialog() {
           </nav>
 
           {/* key: membuka ulang perangkat saat ganti tab, sehingga kamera mati ketika tab Audio dibuka */}
-          <div key={activeTab} className="vmeet-text-swap overflow-y-auto px-8 pt-16 pb-8">
+          <div key={activeTab} className="vmeet-text-swap min-w-0 overflow-y-auto px-5 pt-5 pb-6 md:px-8 md:pt-16 md:pb-8">
             {activeTab === "audio" ? <AudioSettings /> : activeTab === "video" ? <VideoSettings /> : <AdminSettings currentUserId={currentUser?.id} />}
           </div>
         </div>
@@ -310,8 +310,11 @@ function AdminRow({ admin, isSelf, canManage, actorId, onChanged }: AdminRowProp
             {isSelf && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Kamu)</span>}
           </p>
           <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
+          <Badge variant="secondary" className="mt-1 rounded-full bg-sky-100 text-[0.65rem] text-primary md:hidden">
+            {admin.id === SUPER_ADMIN_ID ? "Super admin" : "Admin"}
+          </Badge>
         </div>
-        <Badge variant="secondary" className="shrink-0 rounded-full bg-sky-100 text-[0.65rem] text-primary">
+        <Badge variant="secondary" className="hidden shrink-0 rounded-full bg-sky-100 text-[0.65rem] text-primary md:inline-flex">
           {admin.id === SUPER_ADMIN_ID ? "Super admin" : "Admin"}
         </Badge>
         {canManage && mode === "view" && (
@@ -333,7 +336,7 @@ function AdminRow({ admin, isSelf, canManage, actorId, onChanged }: AdminRowProp
         )}
       </div>
       {mode === "delete" && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
           <span>Hapus {admin.name} dari daftar admin?</span>
           <div className="flex shrink-0 gap-1.5">
             <Button type="button" variant="ghost" size="sm" className="rounded-full" disabled={isBusy} onClick={() => setMode("view")}>
@@ -426,9 +429,9 @@ function SettingRow({ label, trailing, children }: { label: string; trailing: Re
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium text-primary">{label}</h3>
-      <div className="flex items-center gap-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
         <div className="min-w-0 flex-1">{children}</div>
-        <div className="flex w-36 shrink-0 justify-center">{trailing}</div>
+        <div className="flex shrink-0 justify-start md:w-36 md:justify-center">{trailing}</div>
       </div>
     </section>
   );

@@ -24,7 +24,7 @@ import {
   useRoomPresence,
 } from "@/hooks/useMeetingActivities";
 import { useRoomIdentity } from "@/hooks/useRoomIdentity";
-import { useMeetingPanels, useMeetingReactions, useRaiseHand } from "@/hooks/useMeetingRoom";
+import { useIsMobile, useMeetingPanels, useMeetingReactions, useRaiseHand } from "@/hooks/useMeetingRoom";
 import { MEETING_LAYOUT, MEETING_LAYOUT_ORDER, MEETING_PANEL, type MeetingLayout } from "@/lib/meeting";
 
 type MeetingRoomProps = {
@@ -50,6 +50,7 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
   const notes = useMeetingNotes(roomCode, identity);
   const picker = useRandomPicker(roomCode, identity, presence);
   const whiteboard = useMeetingWhiteboard(roomCode, identity);
+  const isMobile = useIsMobile();
   const [layout, setLayout] = useState<MeetingLayout>(MEETING_LAYOUT.AUTO);
   const [pinnedIdentity, setPinnedIdentity] = useState<string | null>(null);
   const hasStartedShareRef = useRef(false);
@@ -89,8 +90,16 @@ export function MeetingRoom({ roomCode, shouldStartScreenShare = false, onLeave 
         onVotePoll={pollState.votePoll}
         onClosePoll={pollState.closePoll}
         onUpdateNotes={notes.updateNotes}
-        onStartPick={picker.startPick}
-        onToggleWhiteboard={() => whiteboard.setBoardOpen(!whiteboard.isOpen)}
+        onStartPick={() => {
+          picker.startPick();
+          // Di HP panel menutupi panggung, jadi ditutup agar hasilnya langsung terlihat.
+          if (isMobile) closePanel();
+        }}
+        onToggleWhiteboard={() => {
+          const willOpen = !whiteboard.isOpen;
+          whiteboard.setBoardOpen(willOpen);
+          if (isMobile && willOpen) closePanel();
+        }}
       />
     ),
     [MEETING_PANEL.SETTINGS]: <SettingsPanel roomCode={roomCode} />,
