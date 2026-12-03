@@ -6,8 +6,18 @@ import { Button } from "@/components/ui/button";
 import { DevicePicker } from "@/components/ui/device-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { isMediaSupported, requestMediaPermission, useDeviceAvailability, useMediaStream } from "@/hooks/useMediaPreview";
-import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
+import { getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
 import { cn } from "@/lib/utils";
+
+const makeDummyDevices = (kind: MediaDeviceKind, labels: string[]): MediaDeviceInfo[] =>
+  labels.map((label, index) => ({ deviceId: `dummy-${kind}-${index}`, groupId: "dummy", kind, label, toJSON: () => ({}) }));
+
+// PROTOTIPE: bila browser tidak memberi daftar perangkat (HTTP, izin ditolak, atau tidak ada perangkat),
+// dropdown tetap bisa dipakai dengan perangkat contoh agar alur pra-gabung bisa dicoba.
+const DUMMY_MICROPHONES = makeDummyDevices("audioinput", ["Mikrofon bawaan", "Headset Bluetooth", "Mikrofon USB"]);
+const DUMMY_SPEAKERS = makeDummyDevices("audiooutput", ["Speaker bawaan", "Headset Bluetooth", "Speaker eksternal"]);
+const DUMMY_CAMERAS = makeDummyDevices("videoinput", ["Kamera depan", "Kamera belakang", "Webcam USB"]);
+const withDummy = (devices: MediaDeviceInfo[], dummy: MediaDeviceInfo[]) => (devices.length > 0 ? devices : dummy);
 
 type PreJoinPreviewProps = {
   userName: string;
@@ -45,10 +55,6 @@ export function PreJoinPreview({
   const speakerState = useDeviceAvailability("audiooutput", `${isAudioEnabled}-${permissionVersion}`);
   const cameraState = useDeviceAvailability("videoinput", `${isVideoEnabled}-${permissionVersion}`);
 
-  // iPhone dan sebagian besar HP tidak mengizinkan web memilih speaker: itu bukan gangguan, jadi jangan diperingatkan.
-  const isSpeakerFollowingDevice =
-    isMediaSupported() &&
-    (!canChooseAudioOutput() || (speakerState.devices.length === 0 && !speakerState.needsPermission && !speakerState.isDenied));
 
   const handleRequestPermission = async (kind: MediaDeviceKind) => {
     const granted = await requestMediaPermission(kind);
@@ -75,7 +81,7 @@ export function PreJoinPreview({
     <section aria-label="Pratinjau perangkat" className="flex flex-col gap-4">
       <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-sky-100 bg-linear-to-b from-[#daeefd] to-[#f7fbff] shadow-2xl shadow-sky-900/10">
         {isVideoActive ? (
-          <ActiveCameraFeed deviceId={videoDeviceId || undefined} onBlocked={handleBlocked} />
+          <ActiveCameraFeed deviceId={videoDeviceId && !videoDeviceId.startsWith("dummy-") ? videoDeviceId : undefined} onBlocked={handleBlocked} />
         ) : (
           <div className="flex size-full flex-col items-center justify-center gap-3 px-4 pb-14 text-center md:pb-0">
             <UserAvatar
@@ -105,7 +111,7 @@ export function PreJoinPreview({
           variant="ghost"
           size="icon"
           aria-label="Tes speaker"
-          onClick={() => void playTestSound(speakerId || undefined)}
+          onClick={() => void playTestSound(speakerId && !speakerId.startsWith("dummy-") ? speakerId : undefined)}
           className={cn(
             "absolute top-4 right-4 rounded-full backdrop-blur",
             isVideoActive
@@ -160,45 +166,29 @@ export function PreJoinPreview({
           label="Mikrofon"
           unavailableLabel="Mikrofon tidak tersedia"
           icon={<Mic className="size-4 shrink-0 text-primary" />}
-          devices={micState.devices}
+          devices={withDummy(micState.devices, DUMMY_MICROPHONES)}
           needsPermission={micState.needsPermission}
           isDenied={micState.isDenied}
           onRequestPermission={() => void handleRequestPermission("audioinput")}
           value={audioDeviceId}
           onChange={onSelectAudioDevice}
         />
-        {isSpeakerFollowingDevice ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void playTestSound(undefined)}
-            title="Browser HP tidak bisa memilih speaker. Suara keluar lewat speaker, headset, atau Bluetooth yang sedang aktif."
-            className="h-9 w-full min-w-0 justify-between gap-1.5 rounded-full border-sky-200 bg-white/90 px-3 text-xs font-normal text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Volume2 aria-hidden className="size-4 shrink-0 text-primary" />
-              <span className="truncate">Speaker perangkat</span>
-            </span>
-            <span className="shrink-0 font-medium text-primary">Tes</span>
-          </Button>
-        ) : (
-          <DevicePillSelect
-            label="Speaker"
-            unavailableLabel="Speaker tidak tersedia"
-            icon={<Volume2 className="size-4 shrink-0 text-primary" />}
-            devices={speakerState.devices}
-            needsPermission={speakerState.needsPermission}
-            isDenied={speakerState.isDenied}
-            onRequestPermission={() => void handleRequestPermission("audiooutput")}
-            value={speakerId}
-            onChange={handleSpeakerChange}
-          />
-        )}
+        <DevicePillSelect
+          label="Speaker"
+          unavailableLabel="Speaker tidak tersedia"
+          icon={<Volume2 className="size-4 shrink-0 text-primary" />}
+          devices={withDummy(speakerState.devices, DUMMY_SPEAKERS)}
+          needsPermission={speakerState.needsPermission}
+          isDenied={speakerState.isDenied}
+          onRequestPermission={() => void handleRequestPermission("audiooutput")}
+          value={speakerId}
+          onChange={handleSpeakerChange}
+        />
         <DevicePillSelect
           label="Kamera"
           unavailableLabel="Kamera tidak tersedia"
           icon={<Video className="size-4 shrink-0 text-primary" />}
-          devices={cameraState.devices}
+          devices={withDummy(cameraState.devices, DUMMY_CAMERAS)}
           needsPermission={cameraState.needsPermission}
           isDenied={cameraState.isDenied}
           onRequestPermission={() => void handleRequestPermission("videoinput")}
@@ -255,7 +245,7 @@ function DevicePillSelect({
           type="button"
           onClick={onRequestPermission}
           title={`Klik untuk mengizinkan akses ${label.toLowerCase()}`}
-          className="inline-flex h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-full border border-sky-200 bg-white/90 px-3 text-xs text-slate-700 shadow-xs transition-colors hover:bg-white sm:text-[13px]"
+          className="inline-flex h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-full border border-sky-200 bg-white/90 px-4 text-sm text-slate-700 shadow-xs transition-colors hover:bg-white sm:h-9 sm:px-3 sm:text-[13px]"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             {icon}
@@ -281,7 +271,7 @@ function DevicePillSelect({
       <span
         role="status"
         title={reason}
-        className="inline-flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 text-xs text-amber-800 shadow-xs sm:text-[13px]"
+        className="inline-flex h-12 w-full min-w-0 items-center justify-between gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-4 text-sm text-amber-800 shadow-xs sm:h-9 sm:px-3 sm:text-[13px]"
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <AlertCircle aria-hidden className="size-3.5 shrink-0 text-amber-600" />
@@ -299,7 +289,7 @@ function DevicePillSelect({
       value={value}
       onChange={onChange}
       icon={icon}
-      triggerClassName="h-9 rounded-full border-sky-200 bg-white/90 px-3 text-xs text-slate-700 shadow-xs hover:bg-white sm:text-[13px]"
+      triggerClassName="data-[size=default]:h-12 sm:data-[size=default]:h-9 rounded-full border-sky-200 bg-white/90 px-4 text-sm text-slate-700 shadow-xs hover:bg-white sm:h-9 sm:px-3 sm:text-[13px]"
     />
   );
 }
