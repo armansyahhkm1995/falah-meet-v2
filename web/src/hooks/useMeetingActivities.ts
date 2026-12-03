@@ -159,7 +159,7 @@ export function useMeetingNotes(roomCode: string, identity: RoomIdentity) {
 
 // ---------------------------------------------------------------- Pilih peserta acak
 
-export type PickMember = { id: string; name: string };
+export type PickMember = { id: string; name: string; isAdmin?: boolean };
 
 export type PickState = {
   id: string;
@@ -189,7 +189,8 @@ export function useRandomPicker(roomCode: string, identity: RoomIdentity, member
 
   const startPick = () => {
     if (!identity.isAdmin) return;
-    const others = members.filter((member) => member.id !== identity.id);
+    // Admin tidak ikut dipilih: hanya peserta biasa (dan peserta contoh).
+    const others = members.filter((member) => member.id !== identity.id && !member.isAdmin);
     const candidates = [...others, ...DEMO_PARTICIPANTS];
     const winner = candidates[Math.floor(Math.random() * candidates.length)];
     counterRef.current += 1;
@@ -225,7 +226,7 @@ type SeenMember = PickMember & { seenAt: number };
 /// mengirim tanda hadir (tab ditutup mendadak) dihapus setelah beberapa detik.
 export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
   const [others, setOthers] = useState<SeenMember[]>([]);
-  const self: PickMember = { id: identity.id, name: identity.name };
+  const self: PickMember = { id: identity.id, name: identity.name, isAdmin: identity.isAdmin };
 
   const post = useRoomBus<PresenceMessage>(
     roomCode,
@@ -247,13 +248,13 @@ export function useRoomPresence(roomCode: string, identity: RoomIdentity) {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      post({ type: "here", member: { id: identity.id, name: identity.name } });
+      post({ type: "here", member: { id: identity.id, name: identity.name, isAdmin: identity.isAdmin } });
       setOthers((current) => current.filter((member) => Date.now() - member.seenAt < PRESENCE_TIMEOUT_MS));
     }, PRESENCE_HEARTBEAT_MS);
     return () => clearInterval(interval);
-  }, [post, identity.id, identity.name]);
+  }, [post, identity.id, identity.name, identity.isAdmin]);
 
-  return others.map(({ id, name }) => ({ id, name }));
+  return others.map(({ id, name, isAdmin }) => ({ id, name, isAdmin }));
 }
 
 // ---------------------------------------------------------------- Papan tulis

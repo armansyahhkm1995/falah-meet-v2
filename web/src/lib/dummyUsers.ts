@@ -25,55 +25,94 @@ export const DUMMY_ACCOUNTS: DummyAccount[] = [
   { id: "u-member-2", name: "Fajar Nugroho", email: "fajar.nugroho@falah.one", password: "user123", role: "member" },
 ];
 
-export const toPublicAccount = ({ id, name, email, role }: DummyAccount): PublicAccount => ({ id, name, email, role });
+/// Satu-satunya super admin: boleh mengedit dan menghapus admin lain.
+export const SUPER_ADMIN_ID = "u-admin-1";
+export const isSuperAdminId = (id?: string) => id === SUPER_ADMIN_ID;
 
-export const findBuiltInAccount = (email: string, password: string) =>
-  DUMMY_ACCOUNTS.find((account) => account.email === email.trim().toLowerCase() && account.password === password);
+export const toPublicAccount = ({ id, name, email, role }: PublicAccount): PublicAccount => ({ id, name, email, role });
 
 export const MIN_PASSWORD_LENGTH = 6;
 
-/// Validasi admin baru (dipakai klien dan route API). Mengembalikan pesan galat, atau null jika valid.
-export function validateNewAdmin(input: { name: string; email: string; password: string }): string | null {
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/// Validasi data admin (dipakai klien dan route API). `password` kosong diperbolehkan saat edit.
+/// Mengembalikan pesan galat, atau null jika valid.
+export function validateAdminInput(
+  input: { name: string; email: string; password: string },
+  options: { isPasswordOptional?: boolean } = {},
+): string | null {
   if (!input.name.trim()) return "Nama wajib diisi.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) return "Format email tidak valid.";
-  if (input.password.length < MIN_PASSWORD_LENGTH) return `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`;
+  if (!EMAIL_PATTERN.test(input.email.trim())) return "Format email tidak valid.";
+  const isPasswordSkipped = options.isPasswordOptional && input.password === "";
+  if (!isPasswordSkipped && input.password.length < MIN_PASSWORD_LENGTH) {
+    return `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.`;
+  }
   return null;
 }
 
-// ---- Cadangan lokal: dipakai hanya jika Redis belum dihubungkan (admin baru tersimpan di browser ini).
+// ---- Catatan perubahan akun. Akun bawaan di atas dapat diubah/dihapus lewat catatan ini, dan admin
+// baru ditambahkan lewat catatan ini. Disimpan di Redis (lintas perangkat) atau localStorage (cadangan).
 
-const LOCAL_ACCOUNTS_KEY = "vmeet-prototype-extra-admins";
+export type AccountRecord = {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  /// Kata sandi baru (teks biasa di cadangan lokal, hash di Redis). Kosong = pakai yang sebelumnya.
+  secret?: string;
+  secretIsHash?: boolean;
+  deleted?: boolean;
+};
 
-const readLocalAccounts = (): DummyAccount[] => {
+export type EffectiveAccount = PublicAccount & { secret: string; secretIsHash: boolean };
+
+/// Akun yang berlaku = akun bawaan + catatan perubahan (ubah, hapus, atau tambah).
+export function mergeAccounts(records: AccountRecord[]): EffectiveAccount[] {
+  const accounts = new Map<string, EffectiveAccount>();
+  DUMMY_ACCOUNTS.forEach((account) =>
+    accounts.set(account.id, { ...toPublicAccount(account), secret: account.password, secretIsHash: false }),
+  );
+  for (const record of records) {
+    if (record.deleted) {
+      accounts.delete(record.id);
+      continue;
+    }
+    const base = accounts.get(record.id);
+    accounts.set(record.id, {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      role: record.role,
+      secret: record.secret ?? base?.secret ?? "",
+      secretIsHash: record.secret !== undefined ? Boolean(record.secretIsHash) : (base?.secretIsHash ?? false),
+    });
+  }
+  return [...accounts.values()];
+}
+
+export const listAdminsFrom = (accounts: EffectiveAccount[]): PublicAccount[] =>
+  accounts.filter((account) => account.role === "admin").map(toPublicAccount);
+
+// ---- Cadangan lokal: dipakai hanya jika Redis belum dihubungkan (perubahan hanya di browser ini).
+
+const LOCAL_RECORDS_KEY = "vmeet-prototype-account-records";
+
+export const readLocalRecords = (): AccountRecord[] => {
   try {
-    const raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
-    return raw ? (JSON.parse(raw) as DummyAccount[]) : [];
+    const raw = localStorage.getItem(LOCAL_RECORDS_KEY);
+    return raw ? (JSON.parse(raw) as AccountRecord[]) : [];
   } catch {
     return [];
   }
 };
 
-export const findLocalAccount = (email: string, password: string) =>
-  readLocalAccounts().find((account) => account.email === email.trim().toLowerCase() && account.password === password);
-
-export const listLocalAdmins = (): PublicAccount[] => readLocalAccounts().map(toPublicAccount);
-
-export function addLocalAdmin(input: { name: string; email: string; password: string }): string | null {
-  const email = input.email.trim().toLowerCase();
-  if ([...DUMMY_ACCOUNTS, ...readLocalAccounts()].some((account) => account.email === email)) {
-    return "Email sudah terdaftar.";
-  }
-  const account: DummyAccount = {
-    id: `u-admin-${Date.now()}`,
-    name: input.name.trim(),
-    email,
-    password: input.password,
-    role: "admin",
-  };
+/// Menyimpan/menimpa catatan untuk satu akun. Mengembalikan pesan galat, atau null jika berhasil.
+export function saveLocalRecord(record: AccountRecord): string | null {
   try {
-    localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify([...readLocalAccounts(), account]));
+    const others = readLocalRecords().filter((item) => item.id !== record.id);
+    localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify([...others, record]));
+    return null;
   } catch {
     return "Tidak bisa menyimpan di browser ini.";
   }
-  return null;
 }

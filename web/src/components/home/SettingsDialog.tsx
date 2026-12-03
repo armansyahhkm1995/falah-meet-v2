@@ -10,6 +10,8 @@ import {
   Video as videoLight,
   Mic as voiceLight,
   Volume2 as volumeUpLight,
+  Pencil,
+  Trash2,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -22,8 +24,8 @@ import { isMediaSupported, useAudioLevel, useDeviceList, useMediaStream } from "
 import { canChooseAudioOutput, getSavedAudioOutput, playTestSound, saveAudioOutput } from "@/lib/audioOutput";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useCurrentUser } from "@/hooks/useVmeet";
-import { MIN_PASSWORD_LENGTH } from "@/lib/dummyUsers";
-import { createAdmin, fetchAdmins } from "@/services/accountsApi";
+import { MIN_PASSWORD_LENGTH, SUPER_ADMIN_ID, isSuperAdminId, type PublicAccount } from "@/lib/dummyUsers";
+import { createAdmin, deleteAdmin, fetchAdmins, updateAdmin } from "@/services/accountsApi";
 import { cn } from "@/lib/utils";
 
 type SettingsTab = "audio" | "video" | "admin";
@@ -127,24 +129,20 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
         <h3 className="text-sm font-medium text-primary">Pengguna dengan peran admin</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           Admin dapat memulai dan mengakhiri polling, berbagi catatan, pilih peserta acak, dan papan tulis di ruang rapat.
+          {isSuperAdminId(currentUserId) ? " Sebagai super admin, kamu bisa mengedit dan menghapus admin lain." : " Hanya super admin yang bisa mengedit dan menghapus admin."}
         </p>
       </div>
 
       <ul className="flex flex-col divide-y rounded-2xl border">
         {admins.map((admin) => (
-          <li key={admin.id} className="flex items-center gap-3 px-4 py-3">
-            <UserAvatar name={admin.name} picture={null} className="size-10 shrink-0" fallbackClassName="text-sm" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {admin.name}
-                {admin.id === currentUserId && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Kamu)</span>}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
-            </div>
-            <Badge variant="secondary" className="shrink-0 rounded-full bg-sky-100 text-[0.65rem] text-primary">
-              Admin
-            </Badge>
-          </li>
+          <AdminRow
+            key={admin.id}
+            admin={admin}
+            isSelf={admin.id === currentUserId}
+            canManage={isSuperAdminId(currentUserId) && admin.id !== SUPER_ADMIN_ID}
+            actorId={currentUserId ?? ""}
+            onChanged={() => queryClient.invalidateQueries({ queryKey: ["admins"] })}
+          />
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">{isPending ? "Memuat daftar admin..." : `Total ${admins.length} admin.`}</p>
@@ -215,6 +213,144 @@ function AdminSettings({ currentUserId }: { currentUserId?: string }) {
       )}
       
     </section>
+  );
+}
+
+type AdminRowProps = {
+  admin: PublicAccount;
+  isSelf: boolean;
+  canManage: boolean;
+  actorId: string;
+  onChanged: () => Promise<unknown>;
+};
+
+/// Satu baris admin. Super admin dapat mengedit dan menghapus admin lain (bukan dirinya sendiri).
+function AdminRow({ admin, isSelf, canManage, actorId, onChanged }: AdminRowProps) {
+  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [name, setName] = useState(admin.name);
+  const [email, setEmail] = useState(admin.email);
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+
+  const finish = async (error: string | null) => {
+    setIsBusy(false);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    setErrorMessage(null);
+    setPassword("");
+    setMode("view");
+    await onChanged();
+  };
+
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsBusy(true);
+    await finish(await updateAdmin(actorId, admin.id, { name, email, password }));
+  };
+
+  const handleDelete = async () => {
+    setIsBusy(true);
+    await finish(await deleteAdmin(actorId, admin.id));
+  };
+
+  if (mode === "edit") {
+    return (
+      <li className="px-4 py-3">
+        <form onSubmit={handleSave} className="flex flex-col gap-2.5">
+          <Input aria-label="Nama lengkap" value={name} onChange={(event) => setName(event.target.value)} className="h-9" required />
+          <Input type="email" aria-label="Email kantor" value={email} onChange={(event) => setEmail(event.target.value)} className="h-9" required />
+          <Input
+            type="password"
+            aria-label="Kata sandi baru"
+            placeholder="Kata sandi baru (kosongkan jika tidak diubah)"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="h-9"
+          />
+          {errorMessage && (
+            <p role="alert" className="text-xs text-destructive">
+              {errorMessage}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="rounded-full"
+              onClick={() => {
+                setMode("view");
+                setName(admin.name);
+                setEmail(admin.email);
+                setPassword("");
+                setErrorMessage(null);
+              }}
+            >
+              Batal
+            </Button>
+            <Button type="submit" size="sm" disabled={isBusy} className="rounded-full px-4">
+              {isBusy ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <UserAvatar name={admin.name} picture={null} className="size-10 shrink-0" fallbackClassName="text-sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">
+            {admin.name}
+            {isSelf && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Kamu)</span>}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
+        </div>
+        <Badge variant="secondary" className="shrink-0 rounded-full bg-sky-100 text-[0.65rem] text-primary">
+          {admin.id === SUPER_ADMIN_ID ? "Super admin" : "Admin"}
+        </Badge>
+        {canManage && mode === "view" && (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${admin.name}`} onClick={() => setMode("edit")} className="rounded-full">
+              <Pencil className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Hapus ${admin.name}`}
+              onClick={() => setMode("delete")}
+              className="rounded-full text-destructive hover:bg-red-50 hover:text-destructive"
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        )}
+      </div>
+      {mode === "delete" && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span>Hapus {admin.name} dari daftar admin?</span>
+          <div className="flex shrink-0 gap-1.5">
+            <Button type="button" variant="ghost" size="sm" className="rounded-full" disabled={isBusy} onClick={() => setMode("view")}>
+              Batal
+            </Button>
+            <Button type="button" size="sm" disabled={isBusy} onClick={handleDelete} className="rounded-full bg-red-600 px-4 text-white hover:bg-red-700">
+              {isBusy ? "Menghapus..." : "Hapus"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {errorMessage && (
+        <p role="alert" className="text-xs text-destructive">
+          {errorMessage}
+        </p>
+      )}
+    </li>
   );
 }
 

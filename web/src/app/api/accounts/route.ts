@@ -1,78 +1,119 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { DUMMY_ACCOUNTS, validateNewAdmin } from "@/lib/dummyUsers";
+import {
+  SUPER_ADMIN_ID,
+  listAdminsFrom,
+  mergeAccounts,
+  toPublicAccount,
+  validateAdminInput,
+  type AccountRecord,
+} from "@/lib/dummyUsers";
 import { isRedisConfigured, redis } from "@/lib/redisRest";
 
-// PROTOTIPE: admin yang ditambahkan lewat menu Admin disimpan di Redis agar bisa dipakai login di
-// perangkat lain. Belum ada pengecekan sesi di server, jadi aturan "hanya admin" baru ditegakkan di UI.
+// PROTOTIPE: perubahan akun (admin baru, edit, hapus) disimpan di Redis agar berlaku di semua perangkat.
+// Belum ada pengecekan sesi di server: aturan "hanya admin / super admin" baru ditegakkan di UI (server
+// hanya memeriksa actorId yang dikirim klien, yang bisa dipalsukan).
 // Tim BE: pindahkan ke layanan pengguna dengan autentikasi dan hash kata sandi yang layak.
 
-const ACCOUNTS_KEY = "vmeet:accounts";
+const ACCOUNTS_KEY = "vmeet:account-records";
 
-type StoredAccount = { id: string; name: string; email: string; role: "admin"; hash: string };
-
-const hashPassword = (email: string, password: string) =>
-  createHash("sha256").update(`${email}:${password}`).digest("hex");
-
-const toPublic = ({ id, name, email, role }: StoredAccount) => ({ id, name, email, role });
+// Garam memakai id akun (bukan email) agar hash tetap valid saat email diubah.
+const hashPassword = (id: string, password: string) =>
+  createHash("sha256").update(`${id}:${password}`).digest("hex");
 
 const notConfigured = () => NextResponse.json({ configured: false }, { status: 503 });
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+const loadRecords = async (): Promise<AccountRecord[]> => {
+  const flat = (await redis(["HGETALL", ACCOUNTS_KEY])) as string[];
+  const records: AccountRecord[] = [];
+  for (let index = 1; index < flat.length; index += 2) records.push(JSON.parse(flat[index]) as AccountRecord);
+  return records;
+};
+
+const saveRecord = (record: AccountRecord) => redis(["HSET", ACCOUNTS_KEY, record.id, JSON.stringify(record)]);
+
+type Body = {
+  action?: string;
+  actorId?: string;
+  id?: string;
+  name?: string;
+  email?: string;
+  password?: string;
+};
 
 export async function GET(request: NextRequest) {
   void request.nextUrl; // membuat route ini dinamis (tidak di-prerender)
   if (!isRedisConfigured()) return notConfigured();
   try {
-    const flat = (await redis(["HGETALL", ACCOUNTS_KEY])) as string[];
-    const accounts: StoredAccount[] = [];
-    for (let index = 1; index < flat.length; index += 2) accounts.push(JSON.parse(flat[index]) as StoredAccount);
-    return NextResponse.json({ admins: accounts.map(toPublic) });
+    return NextResponse.json({ admins: listAdminsFrom(mergeAccounts(await loadRecords())) });
   } catch {
-    return NextResponse.json({ error: "Gagal membaca akun" }, { status: 502 });
+    return fail("Gagal membaca akun", 502);
   }
 }
 
 export async function POST(request: NextRequest) {
   if (!isRedisConfigured()) return notConfigured();
-  let body: { action?: string; name?: string; email?: string; password?: string };
+  let body: Body;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Isi tidak valid" }, { status: 400 });
+    return fail("Isi tidak valid", 400);
   }
+  const name = (body.name ?? "").trim();
   const email = (body.email ?? "").trim().toLowerCase();
   const password = body.password ?? "";
 
   try {
+    const records = await loadRecords();
+    const accounts = mergeAccounts(records);
+
     if (body.action === "login") {
-      const stored = (await redis(["HGET", ACCOUNTS_KEY, email])) as string | null;
-      if (!stored) return NextResponse.json({ error: "Email atau kata sandi salah" }, { status: 401 });
-      const account = JSON.parse(stored) as StoredAccount;
-      if (account.hash !== hashPassword(email, password)) {
-        return NextResponse.json({ error: "Email atau kata sandi salah" }, { status: 401 });
-      }
-      return NextResponse.json({ account: toPublic(account) });
+      const account = accounts.find((item) => item.email === email);
+      const isValid = account && (account.secretIsHash ? account.secret === hashPassword(account.id, password) : account.secret === password);
+      if (!account || !isValid) return fail("Email atau kata sandi salah", 401);
+      return NextResponse.json({ account: toPublicAccount(account) });
     }
 
     if (body.action === "add") {
-      const error = validateNewAdmin({ name: body.name ?? "", email, password });
-      if (error) return NextResponse.json({ error }, { status: 400 });
-      if (DUMMY_ACCOUNTS.some((account) => account.email === email)) {
-        return NextResponse.json({ error: "Email sudah terdaftar." }, { status: 409 });
-      }
-      const account: StoredAccount = {
-        id: `u-admin-${Date.now()}`,
-        name: (body.name ?? "").trim(),
-        email,
-        role: "admin",
-        hash: hashPassword(email, password),
-      };
-      const created = Number(await redis(["HSETNX", ACCOUNTS_KEY, email, JSON.stringify(account)]));
-      if (created === 0) return NextResponse.json({ error: "Email sudah terdaftar." }, { status: 409 });
-      return NextResponse.json({ account: toPublic(account) });
+      const invalid = validateAdminInput({ name, email, password });
+      if (invalid) return fail(invalid, 400);
+      if (accounts.some((item) => item.email === email)) return fail("Email sudah terdaftar.", 409);
+      const id = `u-admin-${Date.now()}`;
+      await saveRecord({ id, name, email, role: "admin", secret: hashPassword(id, password), secretIsHash: true });
+      return NextResponse.json({ account: { id, name, email, role: "admin" } });
     }
 
-    return NextResponse.json({ error: "Aksi tidak dikenal" }, { status: 400 });
+    if (body.action === "update" || body.action === "delete") {
+      if (body.actorId !== SUPER_ADMIN_ID) return fail("Hanya super admin yang bisa melakukan ini.", 403);
+      const target = accounts.find((item) => item.id === body.id);
+      if (!target) return fail("Admin tidak ditemukan.", 404);
+      if (target.id === SUPER_ADMIN_ID) return fail("Super admin tidak bisa diubah atau dihapus.", 400);
+
+      if (body.action === "delete") {
+        await saveRecord({ id: target.id, name: target.name, email: target.email, role: target.role, deleted: true });
+        return NextResponse.json({ ok: true });
+      }
+
+      const invalid = validateAdminInput({ name, email, password }, { isPasswordOptional: true });
+      if (invalid) return fail(invalid, 400);
+      if (accounts.some((item) => item.id !== target.id && item.email === email)) return fail("Email sudah terdaftar.", 409);
+      // Tanpa kata sandi baru, pertahankan kata sandi yang sudah tercatat (akun bawaan memakai sandi dari kode).
+      const existing = records.find((record) => record.id === target.id);
+      await saveRecord({
+        id: target.id,
+        name,
+        email,
+        role: target.role,
+        ...(password !== ""
+          ? { secret: hashPassword(target.id, password), secretIsHash: true }
+          : existing?.secret !== undefined && { secret: existing.secret, secretIsHash: existing.secretIsHash }),
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    return fail("Aksi tidak dikenal", 400);
   } catch {
-    return NextResponse.json({ error: "Gagal memproses akun" }, { status: 502 });
+    return fail("Gagal memproses akun", 502);
   }
 }
